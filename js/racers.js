@@ -48,11 +48,11 @@ export function skill(id, diff) {
 }
 
 export const COURSES = [ // four courses, all painted from scenery already in the game
-  { id: 'petal', name: 'Petal Path', theme: 'Cherry blossoms and shrine gardens', layers: ['farm1', 'farm2', 'farm3'], sky: ['#DCE9E4', '#F6EFD9'], wash: 'rgba(240,236,220,.42)', level: 1 },
-  { id: 'bamboo', name: 'Bamboo Bend', theme: 'Moonlit bamboo and low branches', layers: ['grove1', 'grove2', 'grove3'], sky: ['#B9C7DE', '#E6EBDD'], wash: 'rgba(226,232,226,.34)', level: 4 },
-  { id: 'lantern', name: 'Lantern Lane', theme: 'Night market rooftops', layers: ['market1', 'market2', 'market3'], sky: ['#C9B6D6', '#F4DFC4'], wash: 'rgba(244,232,214,.34)', level: 5 },
-  { id: 'ember', name: 'Ember Ridge', theme: 'Hot springs under the volcano', layers: ['ember1', 'ember2', 'ember3'], sky: ['#E9C9B4', '#F6E6CC'], wash: 'rgba(246,232,214,.36)', level: 6 },
-  { id: 'arena', name: 'Spirit Arena', theme: 'The stadium in the storm clouds', layers: ['arena1', 'arena2', 'arena4'], sky: ['#BFC6E4', '#EFE3D6'], wash: 'rgba(236,230,232,.34)', level: 7 },
+  { id: 'petal', hd: 'petal', lip: 58, soil: '#BC9574', name: 'Petal Path', theme: 'Cherry blossoms and shrine gardens', layers: ['farm1', 'farm2', 'farm3'], sky: ['#DCE9E4', '#F6EFD9'], wash: 'rgba(240,236,220,.42)', level: 1 },
+  { id: 'bamboo', hd: 'bamboo', lip: 50, soil: '#353A3C', name: 'Bamboo Bend', theme: 'Moonlit bamboo and low branches', layers: ['grove1', 'grove2', 'grove3'], sky: ['#B9C7DE', '#E6EBDD'], wash: 'rgba(226,232,226,.34)', level: 4 },
+  { id: 'lantern', hd: 'lantern', lip: 53, soil: '#634040', name: 'Lantern Lane', theme: 'Night market rooftops', layers: ['market1', 'market2', 'market3'], sky: ['#C9B6D6', '#F4DFC4'], wash: 'rgba(244,232,214,.34)', level: 5 },
+  { id: 'ember', hd: 'ember', lip: 43, soil: '#B16A4F', name: 'Ember Ridge', theme: 'Hot springs under the volcano', layers: ['ember1', 'ember2', 'ember3'], sky: ['#E9C9B4', '#F6E6CC'], wash: 'rgba(246,232,214,.36)', level: 6 },
+  { id: 'arena', hd: 'arena', lip: 33, soil: '#745143', name: 'Spirit Arena', theme: 'The stadium in the storm clouds', layers: ['arena1', 'arena2', 'arena4'], sky: ['#BFC6E4', '#EFE3D6'], wash: 'rgba(236,230,232,.34)', level: 7 },
 ];
 export const courseOf = id => COURSES.find(c => c.id === id) || COURSES[0];
 export const courseOpen = (R, id) => { const c = courseOf(id); return c.stars ? totalStars(R) >= c.stars : (R.level || 0) >= c.level - 1; };

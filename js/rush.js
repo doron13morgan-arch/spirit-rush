@@ -228,6 +228,7 @@ export class RivalRun {
     const tr = TRAILS.find(t => t.id === s.race.trail); this.trail = tr && tr.sheet && s.race.trails[tr.id] ? tr.sheet : null;
     if (ld && ld.hard) { const more = this.course.boxes.filter(b => !b.give).map(b => ({ x: b.x + 2.2 * H, y: b.y, give: null })); this.course.boxes.push(...more); this.course.boxes.sort((a, b) => a.x - b.x); } // harder levels: boxes come in pairs, so there is always something in your hand
     for (const b of this.course.boxes) b.taken = {}; for (const g of this.course.gems) g.taken = {}; for (const g of this.course.gusts) g.took = {};
+    if (this.theme && this.theme.hd) for (const l of ['far', 'mid', 'near', 'ground']) art('hd_' + this.theme.hd + '_' + l); for (const n of ['hd_zip', 'hd_star', 'hd_wings', 'hd_topspeed']) art(n); // ask for the course's paintings up front
     this.course.zips = []; if (!opts.teach) { const c = this.course, near = [...c.hurdles.map(o => [o.x, o.hw || 30]), ...c.gates.map(o => [o.x, o.len / 2]), ...c.waters.map(o => [o.x, o.w / 2]), ...c.springs.map(o => [o.x, 24]), ...c.pads.map(o => [(o.x0 + o.x1) / 2, (o.x1 - o.x0) / 2]), ...c.boxes.map(o => [o.x, 30]), ...c.plats.map(o => [(o.x0 + o.x1) / 2, (o.x1 - o.x0) / 2])];
       const busy = x => near.some(([ox, hw]) => Math.abs(ox - x) < hw + 3.4 * H); for (let x = 46 * H; x < c.len - 34 * H; x += 62 * H) { let px = x; for (let n = 0; n < 10 && busy(px); n++) px += 3 * H; if (!busy(px)) c.zips.push({ x: px, took: {} }); } } // placed only on clear, flat road
     const ldef = full && !opts.free ? roadAt(playLevel(s.race)) : null; // the late levels set their own difficulty
@@ -688,8 +689,16 @@ export class RivalRun {
     // ----- SCENERY: sky, then three painted strips at 5 / 15 / 30 % speed, washed so they stay behind the action -----
     const g = ctx.createLinearGradient(0, 0, 0, Hh); g.addColorStop(0, this.theme.sky[0]); g.addColorStop(1, this.theme.sky[1]); ctx.fillStyle = g; ctx.fillRect(0, 0, W, Hh);
     const lw = 1040 * this.k, strip = (name, base, speed, alpha) => { const off = ((cam * speed) % lw + lw) % lw; for (let cx = lw / 2 - off; cx - lw / 2 < W; cx += lw) drawLayer(ctx, name, cx, base, lw, alpha); };
-    const L = this.theme.layers; strip(L[0], gy - 124 * this.k, 0.05, 0.75); strip(L[1], gy - 40 * this.k, 0.15, 0.8); strip(L[2], gy + 32 * this.k, 0.3, 0.85);
-    ctx.fillStyle = this.theme.wash; ctx.fillRect(0, 0, W, Hh);
+    const hd = this.theme.hd, hdOn = hd && ready(art('hd_' + hd + '_far')) && ready(art('hd_' + hd + '_mid')) && ready(art('hd_' + hd + '_near')), hdGround = hdOn && ready(art('hd_' + hd + '_ground'));
+    if (hdOn) { // the HD paintings: three strips at 4 / 13 / 28 % speed, each tile as wide as its own painting needs
+      const wide = (name, base, width, speed, alpha) => { const w = width * this.k, off = ((cam * speed) % w + w) % w; for (let cx = w / 2 - off; cx - w / 2 < W; cx += w) drawLayer(ctx, name, cx, base, w + 1, alpha); };
+      wide('hd_' + hd + '_far', gy - 96 * this.k, 2100, 0.04, 0.9); wide('hd_' + hd + '_mid', gy + 4 * this.k, 1900, 0.13, 0.95);
+      ctx.fillStyle = this.theme.wash.replace(/[\d.]+\)$/, '.3)'); ctx.fillRect(0, 0, W, Hh); wide('hd_' + hd + '_near', gy + 10 * this.k, 1500, 0.28, 0.9);
+      const haze = ctx.createLinearGradient(0, gy - 150 * this.k, 0, gy); haze.addColorStop(0, this.theme.wash.replace(/[\d.]+\)$/, '0)')); haze.addColorStop(1, this.theme.wash.replace(/[\d.]+\)$/, '.42)')); ctx.fillStyle = haze; ctx.fillRect(0, gy - 150 * this.k, W, 150 * this.k); // a soft haze over the lane so racers, stars and obstacles stand out
+    } else {
+      const L = this.theme.layers; strip(L[0], gy - 124 * this.k, 0.05, 0.75); strip(L[1], gy - 40 * this.k, 0.15, 0.8); strip(L[2], gy + 32 * this.k, 0.3, 0.85);
+      ctx.fillStyle = this.theme.wash; ctx.fillRect(0, 0, W, Hh);
+    }
     if (!calm && !this.ended && (me.dash > 0 || me.ult > 0 || me.carry > 0.2)) { ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 3 * k; ctx.lineCap = 'round'; for (let i = 0; i < 9; i++) { const ph = (now * 0.0016 + i * 0.37) % 1, y = gy - (30 + ((i * 53) % 190)) * this.k, x = W * (1.1 - ph * 1.3), len = (60 + (i % 3) * 40) * k; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y); ctx.stroke(); } } // speed lines while boosting
     // ----- the rooftop deck's posts stand behind the road -----
     for (const p of c.plats) { if (p.x1 < x0 || p.x0 > x1) continue; ctx.fillStyle = '#8A6240'; for (let x = p.x0 + 50; x < p.x1; x += 200) { const px = this.sx(x); ctx.fillRect(px - 4 * k, this.sy(p.y, x), 8 * k, (p.y) * k + 4); } }
@@ -699,12 +708,17 @@ export class RivalRun {
     const stepW = 14, gx0 = Math.floor(x0 / stepW) * stepW, top = [];
     for (let x = gx0; x <= x1 + stepW; x += stepW) top.push([this.sx(x), this.sy(0, x)]);
     ctx.beginPath(); ctx.moveTo(top[0][0], Hh + 4); for (const [px, py] of top) ctx.lineTo(px, py); ctx.lineTo(top[top.length - 1][0], Hh + 4); ctx.closePath();
-    const soil = ctx.createLinearGradient(0, gy - 40, 0, Hh); soil.addColorStop(0, '#C9A678'); soil.addColorStop(1, '#A9855C'); ctx.fillStyle = soil; ctx.fill();
+    const soil = ctx.createLinearGradient(0, gy - 40, 0, Hh); soil.addColorStop(0, '#C9A678'); soil.addColorStop(1, '#A9855C'); ctx.fillStyle = hdGround ? this.theme.soil : soil; ctx.fill();
+    if (hdGround) { // the painted track: the tile is cut into thin slices so its grass lip follows every hill
+      const gim = art('hd_' + hd + '_ground'), TW = 450, gh = TW * gim.naturalHeight / gim.naturalWidth, lip = this.theme.lip / gim.naturalHeight * gh, sl = 7, pxw = gim.naturalWidth / TW;
+      for (let x = Math.floor(x0 / sl) * sl; x <= x1 + sl; x += sl) { const u = ((x % TW) + TW) % TW, a = this.sx(x), b = this.sx(x + sl); ctx.drawImage(gim, Math.min(gim.naturalWidth - sl * pxw, u * pxw), 0, sl * pxw, gim.naturalHeight, a, this.sy(lip, x + sl / 2), b - a + 0.7, gh * k); }
+    } else {
     ctx.fillStyle = 'rgba(88,60,36,.18)'; for (let i = Math.floor(x0 / 64); i < x1 / 64; i++) { const hx = i * 64 + ((i * 37) % 41), d = 26 + ((i * 53) % 70); const px = this.sx(hx), py = this.sy(-d, hx); if (py < Hh) { ctx.beginPath(); ctx.ellipse(px, py, (5 + i % 4) * k, (3 + i % 3) * k, 0, 0, Math.PI * 2); ctx.fill(); } }
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     const edge = (dy, width, color) => { ctx.beginPath(); top.forEach(([px, py], i) => (i ? ctx.lineTo(px, py + dy) : ctx.moveTo(px, py + dy))); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(); };
     edge(7 * k, 16 * k, '#5E8A4A'); edge(4 * k, 13 * k, '#86B565'); edge(0.5 * k, 4 * k, '#B4D68A'); edge(-1.5 * k, 2, 'rgba(56,37,29,.55)');
     for (let i = Math.floor(x0 / 110); i < x1 / 110; i++) { const tx = i * 110 + ((i * 29) % 60); if (c.waters.some(w => Math.abs(w.x - tx) < w.w / 2 + 10)) continue; const px = this.sx(tx), py = this.sy(0, tx); ctx.strokeStyle = '#4F7B3E'; ctx.lineWidth = 2.2 * k; ctx.beginPath(); for (const d of [-5, 0, 5]) { ctx.moveTo(px + d * k, py); ctx.lineTo(px + d * 1.7 * k, py - (6 + (i % 3) * 2) * k); } ctx.stroke(); if (i % 4 === 0) { ctx.fillStyle = '#F4C6D4'; ctx.beginPath(); ctx.arc(px + 14 * k, py - 3 * k, 2.6 * k, 0, Math.PI * 2); ctx.fill(); } }
+    }
     // ----- WATER: fills the dip up to bank level -----
     for (const w of c.waters) { if (!vis(w.x, 200)) continue; const a = w.x - w.w / 2, b = w.x + w.w / 2, bankY = Math.max(this.sy(0, a), this.sy(0, b)) + 5 * k; ctx.beginPath(); ctx.moveTo(this.sx(a), bankY); for (let x = a; x <= b; x += 8) ctx.lineTo(this.sx(x), Math.max(bankY, this.sy(0, x) - 1)); ctx.lineTo(this.sx(b), bankY); ctx.closePath(); ctx.fillStyle = '#7CC3D9'; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2 * k; for (let i = 0; i < 3; i++) { const rx = a + 24 + ((now * 0.012 + i * 47) % (w.w - 60)), ry = bankY + (5 + i * 5) * k; ctx.beginPath(); ctx.moveTo(this.sx(rx), ry); ctx.lineTo(this.sx(rx + 14), ry); ctx.stroke(); } ctx.strokeStyle = '#4E9AB3'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(this.sx(a + 6), bankY); ctx.lineTo(this.sx(b - 6), bankY); ctx.stroke(); }
     // ----- PLATFORM: one flat wooden deck -----
@@ -718,7 +732,7 @@ export class RivalRun {
     for (const s of c.springs) if (vis(s.x)) { const q = Math.max(0, 1 - (this.t - (s.squash || -9)) / 0.25); this.prop(ctx, 'spring', s.x, 0, 1 - q * 0.3); }
     for (const gu of c.gusts) { if (!vis(gu.x, 200)) continue; const took = gu.took[me.key], q = took ? (this.t - took) / 0.5 : 0; if (q >= 1) continue; const f = took ? 8 + Math.min(7, Math.floor(q * 8)) : 4 + Math.floor(now / 110 + gu.x) % 4; this.kcell(ctx, 'k_gust', f, this.sx(gu.x + (took ? q * 120 : 0)), this.sy(gu.y + (calm ? 0 : Math.sin(now * 0.004 + gu.x) * 6), gu.x), 2.6 * H * k, took ? 1 - q * 0.6 : 0.95); }
     // ----- COLLECT: crystals and boxes float and bob -----
-    for (const gm of c.gems) { if (gm.taken[me.key] || !vis(gm.x, 30)) continue; this.kcell(ctx, 'ku_star', 0, this.sx(gm.x), this.sy(gm.y, gm.x) + (calm ? 0 : Math.sin(now * 0.005 + gm.x * 0.05) * 2.5 * k), (gm.gold || gm.feather ? 46 : 34) * k, 1, 1); }
+    for (const gm of c.gems) { if (gm.taken[me.key] || !vis(gm.x, 30)) continue; const big = gm.gold || gm.feather, py = this.sy(gm.y, gm.x) + (calm ? 0 : Math.sin(now * 0.005 + gm.x * 0.05) * 2.5 * k); if (ready(art('hd_star'))) this.kcell(ctx, 'hd_star', calm ? 0 : Math.floor(now / 95 + gm.x * 0.03) % 8, this.sx(gm.x), py, (big ? 58 : 42) * k); else this.kcell(ctx, 'ku_star', 0, this.sx(gm.x), py, (big ? 46 : 34) * k, 1, 1); }
     for (const p of this.pops) { const q = p.t / 0.3; ctx.globalAlpha = 1 - q; drawCell(ctx, 'extras', 120, 2, 0, this.sx(p.x), this.sy(p.y, p.x) - q * 18, 31 * k * (1 + q)); ctx.globalAlpha = 1; }
     for (const b of c.boxes) { if (b.taken[me.key] || !vis(b.x)) continue; const f = Math.floor(now / 110 + b.x) % 8; drawCell(ctx, 'r_box', CELL, f % 4, Math.floor(f / 4), this.sx(b.x), this.sy(b.y, b.x) + (calm ? 0 : Math.sin(now * 0.004 + b.x) * 4 * k), 64 * k); }
     for (const b of this.breaks) { const f = 8 + Math.min(7, Math.floor(b.t / 0.55 * 8)); drawCell(ctx, 'r_box', CELL, f % 4, Math.floor(f / 4), this.sx(b.x), this.sy(b.y, b.x), 64 * k); }
@@ -727,6 +741,7 @@ export class RivalRun {
     if (!this.ended) { const lead = Math.max(...this.racers.map(q => q.x)), fxw = Math.min(c.len + 3 * H, lead + 7 * H), up = c.forks.some(f => fxw > f.x && fxw < f.x1) ? 3.6 : 2.5; this.fruitY = (this.fruitY || 2.5) + (up - (this.fruitY || 2.5)) * 0.04; const chased = lead === me.x && this.t - this.goAt > 3; if (vis(fxw)) this.kcell(ctx, 'k_bird', chased ? 8 + Math.floor(now / 100) % 4 : Math.floor(now / 90) % 8, this.sx(fxw), this.sy(this.fruitY * H + Math.sin(now * 0.004) * 8, fxw), 1.9 * H * k); }
     // ----- racers -----
     const ah = H * k;
+    const zim = art('hd_zip'); if (ready(zim)) { for (const z of c.zips) if (vis(z.x)) { const zw = 150 * k, zh = zw / 4, f = calm ? 3 : Math.floor(now / 110) % 4; ctx.drawImage(zim, f * zim.naturalWidth / 4, 0, zim.naturalWidth / 4, zim.naturalHeight, this.sx(z.x) - zw / 2, this.sy(0, z.x) - zh * 0.62, zw, zh); } } else
     for (const z of c.zips) if (vis(z.x)) { const px = this.sx(z.x), py = this.sy(0, z.x) - 5 * k, ph = calm ? 0 : Math.floor(now / 110) % 3; ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; // three arrows painted on the road
       for (let i = 0; i < 3; i++) { const ox = px + (i - 1) * 19 * k; for (const [w, col] of [[7 * k, '#38251D'], [3.6 * k, i === ph ? '#FFF5DF' : '#F3D34A']]) { ctx.lineWidth = w; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(ox - 6 * k, py - 7 * k); ctx.lineTo(ox + 5 * k, py); ctx.lineTo(ox - 6 * k, py + 7 * k); ctx.stroke(); } } ctx.restore(); }
     if (this.ghost && !this.ended && this.count <= 0) { const gx = ghostAt(this.ghost, this.t - this.goAt) * c.len; if (vis(gx)) { const px = this.sx(gx), py = this.sy(0, gx); // a friend's recorded run: see-through, labelled, never in the way
@@ -740,7 +755,9 @@ export class RivalRun {
       if (r.human && this.trail && !this.ended && r.stun <= 0) for (let i = 1; i <= 3; i++) this.cell(ctx, this.trail, 4 + (Math.floor(now / 90) + i * 2) % 8, x - i * ah * 0.5, fy - ah * 0.42, ah * (1.25 - i * 0.22), 0.55 - i * 0.13);
       { const ft = this.flowTier(r); if (ft && !this.ended && r.stun <= 0) { const wob = calm ? 1 : 1 + Math.sin(now * 0.02 + r.x) * 0.08; this.kcell(ctx, 'k_flow', 3 + ft, x - ah * 0.95, fy - ah * 0.32, ah * 1.25, 0.85); this.kcell(ctx, 'k_flow', ft - 1, x - ah * 0.5, fy - ah * (0.62 + 0.06 * ft), ah * (0.5 + 0.13 * ft) * wob); if (r.human) { ctx.font = `800 ${Math.round(13 * k + 3)}px Nunito, Arial, sans-serif`; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#191714'; ctx.strokeText('×' + r.flow, x - ah * 0.5, fy - ah * 0.2); ctx.fillStyle = '#FFE9A8'; ctx.fillText('×' + r.flow, x - ah * 0.5, fy - ah * 0.2); } } }
       if (r.shield > 0 || r.bun) this.cell(ctx, 'shieldrear', 4 + Math.floor(now / 62) % 8, x, fy - ah * 0.5, ah * 2.3);
-      if (r.dash > 0 && r.ult <= 0) { const wi = art('ic_dash'); if (ready(wi)) { const ws = ah * 0.46, flap = Math.sin(now * 0.03) * 0.25; for (const dx of [-0.2, 0.16]) { ctx.save(); ctx.translate(x + dx * ah, fy - ah * 0.1); ctx.rotate(-0.25 + flap); ctx.globalAlpha = dx < 0 ? 0.8 : 1; ctx.drawImage(wi, -ws / 2, -ws / 2, ws, ws); ctx.restore(); } } }
+      if (this.flowTier(r) === 3 && r.stun <= 0 && !calm && ready(art('hd_topspeed'))) this.kcell(ctx, 'hd_topspeed', Math.floor(now / 70) % 8, x - ah * 0.15, fy - ah * 0.5, ah * 2.1, r.human ? 0.9 : 0.5);
+      if (r.dash > 0 && r.ult <= 0 && ready(art('hd_wings'))) this.kcell(ctx, 'hd_wings', calm ? 0 : Math.floor(now / 60) % 8, x - ah * 0.04, fy - ah * 0.12, ah * 1.05);
+      else if (r.dash > 0 && r.ult <= 0) { const wi = art('ic_dash'); if (ready(wi)) { const ws = ah * 0.46, flap = Math.sin(now * 0.03) * 0.25; for (const dx of [-0.2, 0.16]) { ctx.save(); ctx.translate(x + dx * ah, fy - ah * 0.1); ctx.rotate(-0.25 + flap); ctx.globalAlpha = dx < 0 ? 0.8 : 1; ctx.drawImage(wi, -ws / 2, -ws / 2, ws, ws); ctx.restore(); } } }
       {
         const lane = this.racers.indexOf(r), back = lane * 52 * k * Math.max(0, 1 - Math.max(0, this.t - this.goAt) / 1.2); // lined up behind one another on the start line: a picture only, everyone starts level
         const p = this.pose(r, now), fade = (r.safe > 0 && r.stun <= 0 && Math.floor(now / 80) % 2 ? 0.55 : 1) * (r.human || Math.abs(r.x - me.x) > 46 || back > 4 ? 1 : 0.55);
