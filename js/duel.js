@@ -24,7 +24,7 @@ export class Duel {
 
   fighter(id, hp, mult) { return { id, kit: KITS[id], name: CHARACTERS[id].name, hp, max: hp, en: 0, mult, ultUsed: false, guardCd: 0, guard: false, guardHit: false, streak: 0, static: false, burn: 0, history: [] }; }
 
-  setup(practice) {
+  setup(practice) { this.stage.warm(); this.cine.warm();
     const s = this.app.state, meId = s.char, foeId = CHARACTERS[meId].rival, tier = Math.min(RIVALRY.maxTier, s.rivalry.wins);
     this.practice = practice; this.tier = tier;
     this.f = { [meId]: this.fighter(meId, RIVALRY.hp, 1), [foeId]: practice ? this.fighter(foeId, 240, 0.5) : this.fighter(foeId, RIVALRY.hp + tier * RIVALRY.hpPerWin, 1 + tier * RIVALRY.dmgPerWin) };

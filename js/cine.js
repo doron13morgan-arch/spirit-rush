@@ -15,8 +15,9 @@ export class Cine {
     this.app = app; this.canvas = document.getElementById('cine'); this.ctx = this.canvas.getContext('2d');
     this.run = null; this.vt = 0; this.speed = 1; this.paused = false;
     this.canvas.addEventListener('pointerdown', () => { if (this.onTap) this.onTap(); });
-    for (const n of ALL) art(n); // loaded up front so nothing pops in mid-cinematic
   }
+  // streamed in: the cinematic paintings (about 4 MB) load the first time a cinematic is about to play, not at start-up
+  warm() { if (this.warmed) return; this.warmed = true; for (const n of ALL) art(n); }
   get calm() { const st = this.app.state.settings; return !!(st.reduceFlash || st.reduceMotion); }
 
   // Place the frame: over the battlefield in a duel, otherwise the largest 16:9 box on screen.
@@ -123,13 +124,13 @@ export class Cine {
 
   // ---------- running ----------
   // One virtual clock for every cinematic, so the lab can slow, pause and step them.
-  loop(draw) {
+  loop(draw) { this.warm();
     this.canvas.hidden = false; this.fit(); const id = (this.run = {}); let last = performance.now();
     const tick = now => { if (this.run !== id) return; const dt = Math.min(100, now - last); last = now; if (!this.paused) this.vt += dt * this.speed; this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.ctx.clearRect(0, 0, this.W, this.H); draw(this.vt); requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
   }
   stop() { this.run = null; this.onTap = null; this.canvas.hidden = true; }
-  play(shots, events, dur, { from = 0, impactAt = null, skippable = false, keep = false } = {}) {
+  play(shots, events, dur, { from = 0, impactAt = null, skippable = false, keep = false } = {}) { this.warm();
     return new Promise(resolve => {
       const start = this.vt - from, fired = new Set(); let hit = false;
       if (skippable) this.onTap = () => { this.skipTo = dur; };

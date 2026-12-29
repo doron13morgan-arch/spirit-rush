@@ -41,8 +41,9 @@ export class Stage {
     this.sil = document.createElement('canvas');
     new ResizeObserver(() => this.layout()).observe(canvas.parentElement);
     canvas.addEventListener('pointerdown', () => { if (this.tl && this.onTapSkip) this.skip(); });
-    for (const n of ['arena1', 'arena2', 'arena3', 'arena4', 'fx', 'fx2', 's_mono', 's_eye', 'b_idle', 'b_slap', 'b_flash', 'b_thunder', 'b_afterimage', 'b_hothead', 'b_stomp', 'b_breath', 'b_flamewall']) art(n);
   }
+  // streamed in: the duel's paintings (about 4 MB) load when a duel is set up, not at start-up
+  warm() { if (this.warmed) return; this.warmed = true; for (const n of ['arena1', 'arena2', 'arena3', 'arena4', 'fx', 'fx2', 's_mono', 's_eye', 'b_idle', 'b_slap', 'b_flash', 'b_thunder', 'b_afterimage', 'b_hothead', 'b_stomp', 'b_breath', 'b_flamewall']) art(n); }
   actor(id, dir) { return { id, dir, ox: 0, oy: 0, lift: 0, sx: 1, sy: 1, tilt: 0, alpha: 1, flip: false, pose: null, cyc: null, rest: IDLE, silUntil: 0, decoy: null, aura: null, quirk: 2500 + Math.random() * 2000, quirkUntil: -1, quirkPose: IDLE }; }
   reset() {
     this.tw.clear(); this.fx = []; this.ghosts = []; this.tl = null; this.hold = 0; this.flashFrame = null; this.beam = null;

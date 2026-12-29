@@ -184,7 +184,8 @@ export class RivalRun {
     const p = this.canvas.parentElement, w = p.clientWidth, h = p.clientHeight; if (!w || !h) return;
     this.dpr = Math.min(2, window.devicePixelRatio || 1); this.W = w; this.H = h; this.tall = w < h * 1.25;
     this.canvas.width = Math.round(w * this.dpr); this.canvas.height = Math.round(h * this.dpr);
-    this.k = Math.min(h / RUSH.viewH, w / (this.tall ? 820 : RUSH.minViewW)); // upright: the view is pulled back so the road ahead stays in sight this.zoom = this.zoom || 1; this.kd = this.k * this.zoom;
+    this.k = Math.min(h / RUSH.viewH, w / (this.tall ? 820 : RUSH.minViewW)); // upright: the view is pulled back so the road ahead stays in sight
+    this.zoom = this.zoom || 1; this.kd = this.k * this.zoom;
     this.gy = h * RUSH.groundAt;
   }
 
@@ -598,21 +599,22 @@ export class RivalRun {
   }
 
   hud() {
+    const put = (id, v) => { const el = $(id); if (el.textContent !== v) el.textContent = v; };
     const m = this.me, nth = ['1st', '2nd', '3rd', '4th'], place = this.places().indexOf(m);
-    $('run-place').textContent = nth[place]; $('run-place').dataset.p = place;
+    put('run-place', nth[place]); if ($('run-place').dataset.p !== String(place)) $('run-place').dataset.p = place;
     const it = $('run-item'), rolling = m.rolling > 0, ids = Object.keys(POWERS), ru = $('run-rush');
     it.disabled = !m.item || rolling || this.ended; it.classList.toggle('is-ready', !!m.item && !rolling); it.classList.toggle('is-rolling', rolling);
-    $('run-item-name').textContent = rolling ? POWERS[ids[Math.floor(this.t * 14) % ids.length]].name : m.item ? POWERS[m.item].name : 'Power-up'; it.classList.toggle('is-empty', !m.item && !rolling);
+    put('run-item-name', rolling ? POWERS[ids[Math.floor(this.t * 14) % ids.length]].name : m.item ? POWERS[m.item].name : 'Power-up'); it.classList.toggle('is-empty', !m.item && !rolling);
     const shown = rolling ? ids[Math.floor(this.t * 14) % ids.length] : m.item, ic = $('run-item-icon'); ic.hidden = !shown; if (shown && ic.dataset.id !== shown) { ic.dataset.id = shown; ic.style.background = `url(assets/ic_${shown}.webp) center / contain no-repeat`; }
     { const tt = Math.max(0, this.t - this.goAt), el = $('run-time'); if (!this.ended) el.textContent = this.goAt > this.t ? '0:00.0' : Math.floor(tt / 60) + ':' + (tt % 60).toFixed(1).padStart(4, '0'); } const dv = $('run-dive'); if (dv.dataset.air !== String(!m.ground)) { dv.dataset.air = String(!m.ground); $('run-dive-label').textContent = m.ground ? 'Slide' : 'Dive'; }
     it.classList.toggle('is-held', !!m.item && !rolling && !this.canAttack(m.item)); ru.hidden = m.ults >= RUSH.ultMax; ru.dataset.left = RUSH.ultMax - m.ults;
-    $('run-item-verb').textContent = m.item ? POWERS[m.item].verb : ''; it.dataset.fam = m.item ? POWERS[m.item].fam : '';
-    const chip = m.bun ? 'Bun · blocks 1 hit' : m.skewer ? 'Skewer · longer Dash' : this.snack === 'jam' && this.t - this.goAt < 6 ? 'Jam · 33% Spirit' : ''; $('run-bun').hidden = !chip; if (chip) $('run-bun').textContent = chip;
+    put('run-item-verb', m.item ? POWERS[m.item].verb : ''); { const fam = m.item ? POWERS[m.item].fam : ''; if (it.dataset.fam !== fam) it.dataset.fam = fam; }
+    const chip = m.bun ? 'Bun · blocks 1 hit' : m.skewer ? 'Skewer · longer Dash' : this.snack === 'jam' && this.t - this.goAt < 6 ? 'Jam · 33% Spirit' : ''; $('run-bun').hidden = !chip; if (chip) put('run-bun', chip);
     const tip = false; $('run-tip').hidden = !tip; if (tip) { $('run-tip').textContent = POWERS[m.item].verb + ' · ' + POWERS[m.item].tip; $('run-tip').dataset.fam = POWERS[m.item].fam; }
     const fire = this.shots.find(q => !q.gone && q.from !== m && q.x < m.x && m.x - q.x < 5 * H), zap = m.warn > 0, canBlock = m.item === 'bell' || m.shield > 0 || m.bun, wtxt = this.ended ? '' : fire ? (m.shield > 0 || m.bun ? 'Fireball behind · your shield has it' : 'Fireball behind · JUMP' + (m.item === 'bell' ? ' or BLOCK' : '')) : zap ? (m.shield > 0 || m.bun ? 'Lightning · your shield has it' : m.item === 'bell' ? 'Lightning · BLOCK now' : 'Lightning incoming') : '';
-    $('run-warn').hidden = !wtxt; if (wtxt) $('run-warn').textContent = wtxt; if (!this.opts.teach) { $('run-jump').classList.toggle('is-cue', !!fire && !(m.shield > 0 || m.bun)); if (this.level !== 2) it.classList.toggle('is-cue', (!!fire || zap) && m.item === 'bell'); } if (this.level === 2 && !this.opts.teach) it.classList.toggle('is-cue', m.item === 'bell' && !this.fix.fired);
+    $('run-warn').hidden = !wtxt; if (wtxt) put('run-warn', wtxt); if (!this.opts.teach) { $('run-jump').classList.toggle('is-cue', !!fire && !(m.shield > 0 || m.bun)); if (this.level !== 2) it.classList.toggle('is-cue', (!!fire || zap) && m.item === 'bell'); } if (this.level === 2 && !this.opts.teach) it.classList.toggle('is-cue', m.item === 'bell' && !this.fix.fired);
     if (this.opts.teach) { const a = this.course.actions.find(q => q.x > m.x - 20), secs = a ? (a.x - m.x) / RUSH.speed : 9, near = secs < 1.5 && secs > 0.1; $('run-jump').classList.toggle('is-cue', near && a.kind === 'jump'); dv.classList.toggle('is-cue', near && a.kind === 'slide'); it.classList.toggle('is-cue', !!m.item); }
-    ru.style.setProperty('--fill', Math.round(m.meter) + '%'); ru.disabled = m.meter < 100 || this.ended; ru.classList.toggle('is-ready', m.meter >= 100);
+    { const fill = Math.round(m.meter) + '%'; if (this.fillWas !== fill) { this.fillWas = fill; ru.style.setProperty('--fill', fill); } } ru.disabled = m.meter < 100 || this.ended; ru.classList.toggle('is-ready', m.meter >= 100);
   }
 
   // ---------- loop ----------
