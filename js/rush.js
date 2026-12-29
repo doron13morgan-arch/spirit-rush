@@ -10,7 +10,7 @@
 // DRAWN IN CODE (no painted art yet): the terrain itself, water, the slide gate's frame and slats, the rooftop deck, the finish flag.
 // Not used: the Course pack's arches, gates, round ponds and front-view mushrooms: they are painted from the front or from above
 // and do not read correctly side-on.
-import { playLevel, roadAt, BUILT_LEVELS, starsOf, starText, courseOf, TRAILS, wear, claimSkins, SKINS } from './racers.js';
+import { playLevel, roadAt, BUILT_LEVELS, starsOf, starText, courseOf, TRAILS, wear, claimSkins, SKINS, claimStarRewards, nextStarReward, totalStars } from './racers.js';
 import { RUSH } from './config.js';
 import { SPLITS, encodeRun, ghostAt } from './friend.js';
 import { RACERS, DIFFICULTY, skill, lineup, claimUnlocks, drawRacerCell } from './racers.js';
@@ -75,8 +75,8 @@ export function buildCourse(teach, id = 'petal') {
   const jumpLen = JUMP_SECS * V;
   const arc = (x, n, w, peak, base = 30) => { for (let i = 0; i < n; i++) { const q = i / (n - 1); c.gems.push({ x: x - w / 2 + w * q, y: base + (peak - base) * Math.sin(q * Math.PI) }); } };
   const line = (h0, h1, y = 30, step = 80, gold) => { for (let x = at(h0); x <= at(h1); x += Math.max(step, 150)) c.gems.push({ x, y, gold }); }; // crystals are spaced out so obstacles and boxes read first
-  const hurdle = (h, id) => { const x = at(h), a = RACE_ASSETS[id]; c.hurdles.push({ x, id, hw: a.hitbox.width / 2, hh: a.hitbox.height }); c.actions.push({ x, kind: 'jump' }); arc(x, 5, jumpLen * 0.8, a.height + 64); };
-  const canopy = (h, lenH) => { const x = at(h), len = at(lenH); c.gates.push({ x, len, gap: RUSH.gateGap, top: RUSH.gateTop }); c.actions.push({ x, kind: 'slide' }); for (let gx = x - len / 2 - 40; gx <= x + len / 2 + 40; gx += 46) c.gems.push({ x: gx, y: 13 }); };
+  const hurdle = (h, id) => { const x = at(h), a = RACE_ASSETS[id]; c.hurdles.push({ x, id, hw: a.hitbox.width / 2, hh: a.hitbox.height }); c.actions.push({ x, kind: 'jump', edge: x - a.hitbox.width / 2 - 78 }); arc(x, 5, jumpLen * 0.8, a.height + 64); };
+  const canopy = (h, lenH) => { const x = at(h), len = at(lenH); c.gates.push({ x, len, gap: RUSH.gateGap, top: RUSH.gateTop }); c.actions.push({ x, kind: 'slide', edge: x - len / 2 - 44 }); for (let gx = x - len / 2 - 40; gx <= x + len / 2 + 40; gx += 46) c.gems.push({ x: gx, y: 13 }); };
   const water = (h, wH) => { const x = at(h), w = at(wH); c.waters.push({ x, w, depth: 24 }); }; // shallow: wading only slows you, so it is never a required action
   // low = on the running line, picked up without a jump; the rest reward a jump
   const box = (h, base = 0, give, low) => { const x = at(h), y = low ? RUSH.boxLowY : base + RUSH.boxY; c.boxes.push({ x, y, give }); if (!low) arc(x, 3, 120, y - 34, base + 40); };
@@ -85,8 +85,8 @@ export function buildCourse(teach, id = 'petal') {
   // Miss a roof jump and you simply come down on the lower way.
   const fork = (h, roofs) => { c.forks.push({ x: at(h), x1: at(roofs[roofs.length - 1][1]) }); for (let i = 0; i < 4; i++) c.gems.push({ x: at(h - 2.4 + i * 1.3), y: 34 + i * 34, gold: true, feather: true }); deck(h + 2, h + 6.5, RUSH.stairY); for (const [a, b] of roofs) deck(a, b); };
   if (teach) { // one log, one willow, one Speed box, then a clear run
-    c.hills = [[0, 0], [257, 0]].map(([x, y]) => [at(x), y * H]);
-    line(6, 50); hurdle(62, 'log'); line(74, 108); canopy(124, 2.6); line(134, 160); box(172, 0, 'dash', true); line(182, 250, 30, 110);
+    c.hills = [[0, 0], [RUSH.teachLenH + 1, 0]].map(([x, y]) => [at(x), y * H]);
+    line(6, 24); hurdle(34, 'log'); line(42, 54); canopy(64, 2.6); line(70, 80); box(88, 0, 'dash', true); line(96, RUSH.teachLenH - 6, 30, 110);
     return c;
   }
   const hills = pts => { c.hills = pts.map(([x, y]) => [at(x), y * H]); }, spring = h => c.springs.push({ x: at(h) }), cloud = h => { spring(h); c.pads.push({ x0: at(h + 1.5), x1: at(h + 5.6) }); line(h + 7, h + 20, 22, 70, true); };
@@ -208,7 +208,9 @@ export class RivalRun {
     else if (this.heldForTurn && !this.needsTurn()) { this.heldForTurn = false; gate.hidden = true; this.paused = false; this.last = performance.now(); if (this.count <= 0) this.count = 2.4; }
   }
   start(opts) {
-    this.startOpts = opts || {}; $('run-result').hidden = true; $('run-paused').hidden = true;
+    opts = opts || {}; if (!opts.teach && !opts.ghost && !opts.auto && !this.app.state.race.taught) opts = { teach: true };
+    if (!opts.practice) this.app.peachPractice = false; // nobody meets the full course before the opening lesson
+    this.startOpts = opts; $('run-result').hidden = true; $('run-paused').hidden = true;
     if (this.needsTurn()) { this.waiting = true; this.running = false; $('run-turn').hidden = false; try { const el = document.documentElement; if (el.requestFullscreen) el.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); } catch (e) { /* not supported here */ } return; }
     $('run-turn').hidden = true; this.waiting = false; this.heldForTurn = false; this.begin(this.startOpts);
   }
@@ -233,12 +235,12 @@ export class RivalRun {
     this.me = racer(ids[0], true);
     this.racers = opts.solo ? [this.me] : ids.map((id, i) => (i ? racer(id, false) : this.me));
     this.snack = full && s.race.snack && s.meals[s.race.snack] > 0 ? s.race.snack : null; this.me.bun = this.snack === 'bun'; this.bunStart = this.me.bun; if (this.snack === 'jam') this.me.meter = 33; this.me.skewer = this.snack === 'skewer'; // one snack rides along: it is not the item slot // a baked bun rides along as a bubble: it is not the item slot
-    if (opts.teach) { const demo = this.racers.find(q => !q.human && q.id === (this.me.id === 'saint' ? 'kuku' : 'saint')); demo.x = 3 * H; this.racers = [this.me, demo]; } // one friendly rival runs just ahead and shows each move
+    if (opts.teach) { const demo = this.racers.find(q => !q.human && q.id === (this.me.id === 'saint' ? 'kuku' : 'saint')); demo.x = 3 * H; } // one friendly rival runs just ahead and shows each move
     { const mem = (s.race.memory || {}).last, bots = this.racers.filter(q => !q.human); this.rival = full && bots.length ? (bots.find(q => mem && q.id === mem.id) || bots[(s.race.races || 0) % bots.length]) : null; this.rv = { passes: 0, lost: 0, hitThem: 0, hitMe: 0 }; this.quip = null; this.quipAt = -9; this.saidRival = false; this.musicOn = false; this.crowd = false; }
     for (const q of this.racers) if (!q.human && q.id === 'kuku' && this.rng() < 0.35) q.nap = 0.3 + this.rng() * 0.3; // now and then Kuku sleeps through "GO"
     this.fxs = []; this.traps = []; this.shots = []; this.bolts = []; this.breaks = []; this.pops = []; this.fxp.list.length = 0;
-    this.t = 0; this.goAt = 1e9; this.gems = 0; this.cut = null; this.unlocks = []; this.stretch = false; this.count = 3.4; this.ended = false; this.paused = false; this.acc = 0; this.firstBox = !s.rivalry.rushTaught;
-    this.msg = null; this.paid = false; this.memoed = false; this.settled = null; this.newSkins = null; this.myCode = null; this.camY = 0; this.zoom = 1;
+    this.t = 0; this.goAt = 1e9; this.gems = 0; this.cut = null; this.unlocks = []; this.stretch = false; this.count = 3.4; this.ended = false; this.paused = false; this.acc = 0; this.firstBox = !s.rivalry.rushTaught; if (opts.teach) this.count = 0.9;
+    this.les = { hold: null, done: {}, miss: {}, said: {}, rate: 1 }; this.caption(opts.teach ? 'You run automatically. Reach the gate.' : ''); this.setCue(null); this.finSaid = false; this.msg = null; this.paid = false; this.memoed = false; this.settled = null; this.newSkins = null; this.myCode = null; this.camY = 0; this.zoom = 1;
     $('run-result').hidden = true; $('run-paused').hidden = true;
     $('screen-run').classList.toggle('is-mirrored', !!s.settings.raceMirror); $('screen-run').classList.remove('is-ended'); $('screen-run').classList.toggle('is-teach', !!opts.teach);
     this.layout(); this.camY = this.ground(0); this.hud();
@@ -250,6 +252,8 @@ export class RivalRun {
   // ---------- input ----------
   press(what) {
     if (!this.me || !this.running || this.ended || this.paused || this.count > 0.25) return; const m = this.me;
+    if (this.opts.teach && this.les.hold) { const need = this.les.hold, ok = (need === 'jump' && what === 'jump') || (need === 'slide' && what === 'dive') || (need === 'item' && what === 'item'); if (!ok) { this.les.nudge = performance.now(); sfx.nope && sfx.nope(); return; } this.les.done[need] = this.les.done[need] || 'completed'; this.les.hold = null; this.setCue(null); this.caption(''); }
+    else if (this.opts.teach && what === 'jump' && this.les.block) return; // after a miss, the next press waits for the right moment
     if (what === 'jump') { m.buffer = RUSH.buffer; m.held = true; }
     else if (what === 'dive') { m.diveHeld = true; this.dive(m); }
     else if (what === 'item') this.useItem(m);
@@ -300,7 +304,8 @@ export class RivalRun {
   // can an attack land on this racer right now? (a shield or bun still answers it, visibly)
   open(o) { return !o.done && o.safe <= 0 && o.guard <= 0 && !(o.ult > 0); }
   hit(r, kind, secs, attack, from) {
-    if (this.opts.teach) { if (!attack && r.human) { r.vy = 5 * H; r.ground = false; r.plat = null; r.slide = 0; this.spawn('impact', r.x, r.y + 0.5 * H, 1.6); sfx.land(); } return false; } // the first run cannot be lost: a miss is a bounce
+    if (this.opts.teach) { if (!attack && r.human) { const a = [...this.course.actions].reverse().find(q => q.edge <= r.x + 40) || this.course.actions[0], back = r.x - (a.edge - 1.5 * RUSH.speed);
+        if (a && back > 0) { for (const q of this.racers) { q.x -= back; q.y = 0; q.vy = 0; q.ground = true; q.plat = null; q.slide = 0; for (const o of [...this.course.hurdles, ...this.course.gates]) if (o.x > q.x) q.seen.delete(o); } a.taught = false; this.les.miss[a.kind] = (this.les.miss[a.kind] || 0) + 1; this.les.block = true; this.les.done[a.kind] = null; this.say('TRY AGAIN', '#FFF5DF'); sfx.land(); } } return false; } // the first run cannot be lost: a miss is a bounce
     if (r.done || r.safe > 0 || (attack && (r.ult > 0 || r.guard > 0))) { if (attack && from && from.human && !r.human && !r.done) this.say(`${r.name.toUpperCase()} WAS PROTECTED`, '#FFF5DF'); return false; } // guard: nobody is hit by other racers twice in quick succession
     if (attack && r.shield > 0) { r.shield = 0; r.guard = RUSH.safeSecs; r.st.blocks++; this.spawn('shieldpop', r.x, 0.5 * H, 2.2, r); if (r.human) { this.say('BLOCKED!', '#D6A447'); sfx.ready(); } else if (from && from.human) { this.say(`${r.name.toUpperCase()} BLOCKED IT`, '#FFF5DF'); sfx.nope(); } return false; }
     if (attack && r.bun) { r.bun = false; r.guard = RUSH.safeSecs; r.st.blocks++; r.bunBlocked = from && from.name; this.spawn('shieldpop', r.x, 0.5 * H, 2.2, r); if (r.human) { this.say('BUN BLOCKED IT!', '#D6A447'); sfx.ready(); buzz(15); } return false; } // one defence per hit: an active shield goes first, the bun waits
@@ -393,7 +398,7 @@ export class RivalRun {
     for (const gu of c.gusts) if (!gu.took[r.key] && !r.ground && r.stun <= 0 && Math.abs(gu.x - r.x) < 34 && r.y > 0.4 * H && r.y < 2.6 * H) { gu.took[r.key] = this.t; r.carry = Math.max(r.carry, 1.2); r.vy = Math.max(r.vy, RUSH.jump * 0.42); r.dove = false; this.flowUp(r); r.meter = Math.min(100, r.meter + RUSH.meter.clear); r.st.gusts = (r.st.gusts || 0) + 1; if (r.human) { gu.hitAt = this.t; this.say('PETAL GUST!', '#D6A447'); sfx.gust(); buzz(12); } }
     // crystals
     for (const g of c.gems) if (!g.taken[r.key] && Math.abs(g.x - r.x) < 24 && Math.abs(r.y + bodyH / 2 - g.y) < bodyH / 2 + 16) {
-      g.taken[r.key] = 1; r.combo++;
+      g.taken[r.key] = 1; r.combo++; r.meter = Math.min(100, r.meter + (g.gold ? RUSH.meter.starGold : RUSH.meter.star)); r.st.stars = (r.st.stars || 0) + 1;
       if (r.combo % 20 === 0) r.carry = Math.max(r.carry, 0.8);
       if (r.human) { this.gems += g.gold ? 3 : 1; sfx.match(1 + r.combo % 7); this.pops.push({ x: g.x, y: g.y, t: 0 }); }
     }
@@ -495,7 +500,22 @@ export class RivalRun {
   }
 
   // ---------- the race clock ----------
+  caption(text) { const el = $('run-teach'); if (!el) return; if (this.capWas === text) return; this.capWas = text; el.textContent = text; el.hidden = !text; }
+  setCue(kind) { $('run-jump').classList.toggle('is-cue', kind === 'jump'); $('run-dive').classList.toggle('is-cue', kind === 'slide'); $('run-item').classList.toggle('is-cue', kind === 'item'); $('run-keep').hidden = kind !== 'item'; $('screen-run').classList.toggle('is-held', !!kind); }
+  // The opening lesson. It watches the real race: slows the world on the way in, holds it at the last safe moment, and lets go on the first right press.
+  lesson(dt) {
+    const m = this.me, L = this.les; if (this.ended || this.count > 0 || m.done) return dt;
+    if (L.hold) return 0;
+    if (m.item && !L.done.item && !(m.rolling > 0)) { if (!L.gotAt) { L.gotAt = this.t; this.caption('Boxes give you powers.'); } else if (this.t - L.gotAt > 0.7) { L.hold = 'item'; this.setCue('item'); this.caption('Tap Dash for a speed boost.'); return 0; } }
+    const a = this.course.actions.find(q => !q.taught);
+    if (a) { const d = a.edge - m.x, word = a.kind === 'jump' ? 'Tap Jump to clear the log.' : 'Tap Slide to go underneath.';
+      if (d <= 0) { a.taught = true; L.block = false; const doing = a.kind === 'jump' ? !m.ground || m.buffer > 0 : m.slide > 0; if (!doing) { L.hold = a.kind; this.setCue(a.kind); this.caption(word); return 0; } L.done[a.kind] = L.done[a.kind] || 'completed'; this.caption(''); }
+      else if (d < RUSH.speed * 1.6) { this.caption(word); return dt * Math.max(0.35, d / (RUSH.speed * 1.6)); } }
+    else if (!m.item && L.done.item && this.capWas !== 'Reach the gate to restore the island.') this.caption('Reach the gate to restore the island.');
+    return dt;
+  }
   tick(dt) {
+    if (this.opts.teach && !this.opts.auto) { dt = this.lesson(dt); if (!dt) return; }
     this.t += dt;
     if (this.count > 0) { const b = Math.ceil(this.count); this.count -= dt; if (Math.ceil(this.count) !== b && this.count > 0) sfx.tap(); if (this.count <= 0) { sfx.ready(); if (this.goAt > this.t) this.goAt = this.t; } return; }
     if (this.ended) { for (const r of this.racers) this.move(r, dt); return; }
@@ -537,6 +557,7 @@ export class RivalRun {
   }
 
   finish() {
+    if (this.opts.teach && !this.finSaid) { this.finSaid = true; this.say('FIRST ISLAND RESTORED!', '#F3D34A'); }
     if (this.ended) return; this.ended = true; this.shake = 0; this.canvas.style.transform = ''; stopMusic();
     // the player's race is over; the rest of the pack is run out quickly under the same rules, so every place and time is real
     for (let n = 0; this.me.done && this.racers.some(q => !q.done) && n < 120 * 45; n++) { this.t += STEP; for (const q of this.racers) if (!q.done) { this.think(q); this.move(q, STEP); } }
@@ -546,10 +567,10 @@ export class RivalRun {
     const bonus = Math.min(RUSH.crystalBonusMax, Math.floor(this.gems / 12) + RUSH.fullBoxPay * me.st.full), reward = Math.round(RUSH.rewards[Math.min(RUSH.rewards.length - 1, place)] * D.mult) + bonus;
     const lvl = this.level, goal = lvl === 1 ? !!me.st.used.dash : lvl === 2 ? me.st.blocks > 0 : lvl === 3 ? me.st.passes > 0 || won : lvl === 4 ? me.roof > 0 : lvl === 5 ? me.st.boxes >= 4 : lvl === 6 ? (me.st.skips || 0) > 0 : lvl === 7 ? me.st.hits >= 2 : lvl === 8 ? me.st.blocks >= 2 : lvl === 9 ? place <= 1 : lvl === 10 ? (me.st.knocked + me.st.trips) === 0 : false, def = roadAt(lvl); // Level 3: leading from start to finish counts as holding first
     let newBest = false, firstFinish = false, gotSeed = 0, sample = false;
-    const seen = R.receipts.includes(this.raceId);
-    if (!this.paid && !seen && (!test || teach)) { // one settlement per race, kept as a receipt: crystals, seed, level, stars and the snack are saved together
+    const seen = R.receipts.includes(this.raceId); const heldBefore = { ...(R.stars[teach ? 1 : lvl] || {}) };
+    if (!this.paid && !seen && (!test || teach) && !this.opts.practice) { // one settlement per race, kept as a receipt: crystals, seed, level, stars and the snack are saved together
       this.paid = true; R.receipts.push(this.raceId); if (R.receipts.length > 40) R.receipts.shift();
-      if (teach) { if ((R.level || 0) < 1) { R.level = 1; firstFinish = true; s.inv.seed++; gotSeed = 1; } R.taught = true; const st = R.stars[1] || {}; R.stars[1] = { f: 1, g: st.g || (goal ? 1 : 0), w: st.w || (this.racers[1] && this.racers[1].done && me.done && me.done < this.racers[1].done ? 1 : 0) }; }
+      if (teach) { if ((R.level || 0) < 1) { R.level = 1; firstFinish = true; s.inv.seed++; gotSeed = 1; } R.taught = true; const st = R.stars[1] || {}; R.stars[1] = { f: 1, g: st.g || (goal ? 1 : 0), w: st.w || (won ? 1 : 0) }; R.lessons = { ...(R.lessons || {}), ...Object.fromEntries(Object.entries(this.les.done).filter(([, v]) => v)) }; }
       else {
         s.inv.crystal += reward; s.inv.seed++; gotSeed = 1;
         if (def && !def.soon && lvl <= BUILT_LEVELS) { if ((R.level || 0) < lvl) { R.level = lvl; firstFinish = true; } const st = R.stars[lvl] || {}; R.stars[lvl] = { f: 1, g: st.g || (goal ? 1 : 0), w: st.w || (won ? 1 : 0) }; }
@@ -565,7 +586,8 @@ export class RivalRun {
         if (won) { s.rivalry.wins++; this.app.tut.emit('DUEL_WON'); if (!s.rivalry.art) s.rivalry.art = true; } else s.rivalry.losses++;
         s.rivalry.rushTaught = true; this.unlocks = claimUnlocks(R);
       }
-      this.app.save(); this.settled = { lvl, firstFinish, gotSeed, sample, goal, reward };
+      const starGot = claimStarRewards(R, s.inv);
+      this.app.save(); this.settled = { lvl, firstFinish, gotSeed, sample, goal, reward, held: heldBefore, starGot };
     }
     const S = this.settled || { lvl, goal, reward: 0 };
     for (const r of this.racers) { if (!r.done) r.done = 0; const a = r.actor; a.clip = order[0] === r ? 'cheer' : 'defeat'; a.clipAt = performance.now(); a.rest = a.clip; r.stun = 0; }
@@ -583,16 +605,22 @@ export class RivalRun {
     if (me.bunBlocked) note = `Your bun blocked ${me.bunBlocked === 'The course' ? 'a fireball' : me.bunBlocked + "'s hit"}. ` + note;
     const nextN = playLevel(R), nextDef = nextN ? roadAt(nextN) : null, stars = def && lvl <= BUILT_LEVELS ? starsOf(R, lvl) : 0;
     let road = '';
-    if (teach) road = S.gotSeed ? 'Kuku hands you a Cloud Wheat seed. Plant it now: it bakes into a shield after Level 3.' : 'Jump, slide, grab a box. That is the whole game.';
-    else if (def && lvl <= BUILT_LEVELS) road = `Level ${lvl} ${starText(stars)}` + (S.firstFinish ? ` · ${def.reward}: ${def.opens}` : '') + (S.goal ? '' : ` · star left: ${def.goal}`) + (S.sample ? ' · Kuku left 2 Cloud Wheat in the pantry' : '');
+    if (teach) road = this.opts.practice ? 'Practice only. Nothing was spent or earned.' : 'Level 2 open. Finish to advance. Stars earn outfits.';
+    else if (def && lvl <= BUILT_LEVELS) road = (S.firstFinish ? `${def.reward}: ${def.opens}` : '') + (S.sample ? (S.firstFinish ? ' · ' : '') + 'Kuku left 2 Cloud Wheat in the pantry' : '');
+    const awardLvl = teach ? 1 : lvl, aDef = roadAt(awardLvl), now_ = R.stars[awardLvl] || {}, held = S.held || now_;
+    const awards = aDef && awardLvl <= BUILT_LEVELS ? [['f', 'Finished the race', 'Reach the gate'], ['g', aDef.did || aDef.goal, aDef.goal], ['w', 'Finished first', 'Finish first on a replay']].map(([k, done, todo]) => `<li class="${now_[k] ? 'is-on' : ''}"><i class="aw-star" aria-hidden="true">${now_[k] ? '★' : '☆'}</i><span>${now_[k] ? done : todo}</span><em>${now_[k] ? (held[k] ? 'Kept' : 'New') : 'Not yet'}</em></li>`).join('') : '';
+    const haveN = aDef ? starsOf(R, awardLvl) : 0, openMsg = S.firstFinish && nextN ? ` • Level ${nextN} open` : '';
     const ahead = nextN ? `Next: Level ${nextN} · ${courseOf(nextDef.course).name} · earn ${nextDef.reward}` : 'All ten levels done. Every course and power-up is open.';
     $('run-res-line').textContent = teach ? road : note;
-    $('run-res-road').innerHTML = teach ? `<b>${ahead}</b>` : `<span>${road}</span><b>${ahead}</b>`;
-    $('run-result').classList.toggle('is-teach', teach); $('run-again').textContent = teach || (S.firstFinish && nextN) ? 'Next Race' : nextN ? 'Retry' : 'Race Again'; $('run-home2').textContent = teach && S.gotSeed ? 'Plant it' : 'Home';
-    $('run-res-title').textContent = teach ? "You've got it!" : won ? 'You win!' : nth[place] + ' place';
+    const nx = nextStarReward(R), starLine = (S.starGot && S.starGot.length ? `<li class="aw-got">${totalStars(R)} stars • You earned ${S.starGot.join(' and ')}!</li>` : '') + (nx ? `<li class="aw-next">${nx.need} more star${nx.need === 1 ? '' : 's'} for ${nx.name}</li>` : '');
+    $('run-res-awards').innerHTML = awards ? `<li class="aw-head"><b>${haveN}/3 stars${openMsg}</b></li>` + awards + starLine : ''; $('run-res-awards').hidden = !awards;
+    $('run-res-road').innerHTML = teach ? (S.gotSeed ? '<span>+1 Cloud Wheat seed • Grow wheat for a shield bun.</span>' : '') : `${road ? `<span>${road}</span>` : ''}<b>${ahead}</b>`;
+    $('run-result').classList.toggle('is-teach', teach); $('run-again').textContent = teach || (S.firstFinish && nextN) ? 'Next Race' : nextN ? 'Retry' : 'Race Again'; $('run-home2').textContent = teach && S.gotSeed ? 'Plant wheat' : 'Garden';
+    $('run-res-title').textContent = teach ? `${nth[place]} place • Island restored` : won ? 'You win!' : nth[place] + ' place';
+    if (teach) { this.caption(''); this.setCue(null); }
     $('run-res-list').innerHTML = order.map((r, i) => `<li class="${r.human ? 'is-me' : ''}"><b>${nth[i]}</b><span>${r.name}${r.human ? ' (you)' : ' · CPU'}</span><em>${r.done ? r.done.toFixed(1) + ' s' : 'still running'}</em></li>`).join('');
     $('run-res-reward').textContent = teach ? '' : `+${S.reward || reward} Spirit Crystals · +1 seed` + (D.mult > 1 ? ` (${D.name} ×${D.mult})` : '');
-    $('run-res-stats').innerHTML = [['Time', secs(me.done)], ['Best', secs(R.best[this.courseId]) + (newBest ? ' · new' : '')], ['Best flow', '×' + (me.st.flow || 0)], ['Power-ups', me.st.boxes], ['Opponents hit', me.st.hits], ['Obstacles avoided', me.st.dodges]].map(([k, v]) => `<span><small>${k}</small><b>${v}</b></span>`).join('');
+    $('run-res-stats').innerHTML = [['Time', secs(me.done)], ['Best', secs(R.best[this.courseId]) + (newBest ? ' · new' : '')], ['Spirit Stars', me.st.stars || 0], ['Best flow', '×' + (me.st.flow || 0)], ['Opponents hit', me.st.hits], ['Obstacles avoided', me.st.dodges]].map(([k, v]) => `<span><small>${k}</small><b>${v}</b></span>`).join('');
     this.app.lobby.progress($('run-res-unlock'));
     setTimeout(() => { if (this.app.screen !== 'run' || !this.ended) return; const show = () => { $('run-result').hidden = false; }; if (this.unlocks.length) this.app.lobby.celebrate(this.unlocks, show); else show(); }, 2600); // the podium first, then the card
     this.hud();
@@ -613,7 +641,7 @@ export class RivalRun {
     const tip = false; $('run-tip').hidden = !tip; if (tip) { $('run-tip').textContent = POWERS[m.item].verb + ' · ' + POWERS[m.item].tip; $('run-tip').dataset.fam = POWERS[m.item].fam; }
     const fire = this.shots.find(q => !q.gone && q.from !== m && q.x < m.x && m.x - q.x < 5 * H), zap = m.warn > 0, canBlock = m.item === 'bell' || m.shield > 0 || m.bun, wtxt = this.ended ? '' : fire ? (m.shield > 0 || m.bun ? 'Fireball behind · your shield has it' : 'Fireball behind · JUMP' + (m.item === 'bell' ? ' or BLOCK' : '')) : zap ? (m.shield > 0 || m.bun ? 'Lightning · your shield has it' : m.item === 'bell' ? 'Lightning · BLOCK now' : 'Lightning incoming') : '';
     $('run-warn').hidden = !wtxt; if (wtxt) put('run-warn', wtxt); if (!this.opts.teach) { $('run-jump').classList.toggle('is-cue', !!fire && !(m.shield > 0 || m.bun)); if (this.level !== 2) it.classList.toggle('is-cue', (!!fire || zap) && m.item === 'bell'); } if (this.level === 2 && !this.opts.teach) it.classList.toggle('is-cue', m.item === 'bell' && !this.fix.fired);
-    if (this.opts.teach) { const a = this.course.actions.find(q => q.x > m.x - 20), secs = a ? (a.x - m.x) / RUSH.speed : 9, near = secs < 1.5 && secs > 0.1; $('run-jump').classList.toggle('is-cue', near && a.kind === 'jump'); dv.classList.toggle('is-cue', near && a.kind === 'slide'); it.classList.toggle('is-cue', !!m.item); }
+
     { const fill = Math.round(m.meter) + '%'; if (this.fillWas !== fill) { this.fillWas = fill; ru.style.setProperty('--fill', fill); } } ru.disabled = m.meter < 100 || this.ended; ru.classList.toggle('is-ready', m.meter >= 100);
   }
 
@@ -684,13 +712,13 @@ export class RivalRun {
     for (const s of c.springs) if (vis(s.x)) { const q = Math.max(0, 1 - (this.t - (s.squash || -9)) / 0.25); this.prop(ctx, 'spring', s.x, 0, 1 - q * 0.3); }
     for (const gu of c.gusts) { if (!vis(gu.x, 200)) continue; const took = gu.took[me.key], q = took ? (this.t - took) / 0.5 : 0; if (q >= 1) continue; const f = took ? 8 + Math.min(7, Math.floor(q * 8)) : 4 + Math.floor(now / 110 + gu.x) % 4; this.kcell(ctx, 'k_gust', f, this.sx(gu.x + (took ? q * 120 : 0)), this.sy(gu.y + (calm ? 0 : Math.sin(now * 0.004 + gu.x) * 6), gu.x), 2.6 * H * k, took ? 1 - q * 0.6 : 0.95); }
     // ----- COLLECT: crystals and boxes float and bob -----
-    for (const gm of c.gems) { if (gm.taken[me.key] || !vis(gm.x, 30)) continue; drawCell(ctx, 'extras', 120, 2, 0, this.sx(gm.x), this.sy(gm.y, gm.x) + (calm ? 0 : Math.sin(now * 0.005 + gm.x * 0.05) * 2.5 * k), (gm.gold || gm.feather ? 40 : 31) * k); }
+    for (const gm of c.gems) { if (gm.taken[me.key] || !vis(gm.x, 30)) continue; this.kcell(ctx, 'ku_star', 0, this.sx(gm.x), this.sy(gm.y, gm.x) + (calm ? 0 : Math.sin(now * 0.005 + gm.x * 0.05) * 2.5 * k), (gm.gold || gm.feather ? 46 : 34) * k, 1, 1); }
     for (const p of this.pops) { const q = p.t / 0.3; ctx.globalAlpha = 1 - q; drawCell(ctx, 'extras', 120, 2, 0, this.sx(p.x), this.sy(p.y, p.x) - q * 18, 31 * k * (1 + q)); ctx.globalAlpha = 1; }
     for (const b of c.boxes) { if (b.taken[me.key] || !vis(b.x)) continue; const f = Math.floor(now / 110 + b.x) % 8; drawCell(ctx, 'r_box', CELL, f % 4, Math.floor(f / 4), this.sx(b.x), this.sy(b.y, b.x) + (calm ? 0 : Math.sin(now * 0.004 + b.x) * 4 * k), 64 * k); }
     for (const b of this.breaks) { const f = 8 + Math.min(7, Math.floor(b.t / 0.55 * 8)); drawCell(ctx, 'r_box', CELL, f % 4, Math.floor(f / 4), this.sx(b.x), this.sy(b.y, b.x), 64 * k); }
     for (const t of this.traps) { if (t.gone || !vis(t.x)) continue; const s = 1.5 * H * k; this.cell(ctx, t.kind, 4 + Math.floor(now / 110) % 8, this.sx(t.x), this.sy(0, t.x) - s * 0.2, s); }
     for (const s of this.shots) { if (!s.gone) this.cell(ctx, s.big ? 'inferno' : 'fireball', 4 + Math.floor(now / 62) % 8, this.sx(s.x), this.sy(s.y, s.x), (s.big ? 3 : 1.7) * H * k); }
-    if (!this.ended && !c.teach) { const lead = Math.max(...this.racers.map(q => q.x)), fxw = Math.min(c.len + 3 * H, lead + 7 * H), up = c.forks.some(f => fxw > f.x && fxw < f.x1) ? 3.6 : 2.5; this.fruitY = (this.fruitY || 2.5) + (up - (this.fruitY || 2.5)) * 0.04; const chased = lead === me.x && this.t - this.goAt > 3; if (vis(fxw)) this.kcell(ctx, 'k_bird', chased ? 8 + Math.floor(now / 100) % 4 : Math.floor(now / 90) % 8, this.sx(fxw), this.sy(this.fruitY * H + Math.sin(now * 0.004) * 8, fxw), 1.9 * H * k); }
+    if (!this.ended) { const lead = Math.max(...this.racers.map(q => q.x)), fxw = Math.min(c.len + 3 * H, lead + 7 * H), up = c.forks.some(f => fxw > f.x && fxw < f.x1) ? 3.6 : 2.5; this.fruitY = (this.fruitY || 2.5) + (up - (this.fruitY || 2.5)) * 0.04; const chased = lead === me.x && this.t - this.goAt > 3; if (vis(fxw)) this.kcell(ctx, 'k_bird', chased ? 8 + Math.floor(now / 100) % 4 : Math.floor(now / 90) % 8, this.sx(fxw), this.sy(this.fruitY * H + Math.sin(now * 0.004) * 8, fxw), 1.9 * H * k); }
     // ----- racers -----
     const ah = H * k;
     if (this.ghost && !this.ended && this.count <= 0) { const gx = ghostAt(this.ghost, this.t - this.goAt) * c.len; if (vis(gx)) { const px = this.sx(gx), py = this.sy(0, gx); // a friend's recorded run: see-through, labelled, never in the way

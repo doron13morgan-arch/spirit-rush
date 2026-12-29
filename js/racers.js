@@ -112,7 +112,7 @@ export function drawRacerCell(ctx, art, ready, id, key, frame, x, footY, bodyPx,
 // ---------- the road: one progress measure, the first finish of each numbered level ----------
 // Levels 1-3 are built. 4-6 are named so the player can see what is next; they open in the next build.
 export const ROAD = [
-  { n: 1, course: 'petal', reward: 'Cloud Wheat seed', opens: 'Your garden plots', goal: 'Use Dash', win: 'Beat Saint' },
+  { n: 1, course: 'petal', reward: 'Cloud Wheat seed', opens: 'Your garden plots', goal: 'Use Dash', did: 'Used Dash', win: 'Beat Saint' },
   { n: 2, course: 'petal', reward: 'Bubble Shield', opens: 'Shields join the boxes', goal: 'Block a hit' },
   { n: 3, course: 'petal', reward: 'Kitchen', opens: 'Bake a Cloud Bun: it blocks one hit', goal: 'Pass a rival' },
   { n: 4, course: 'bamboo', reward: 'Stormberry', opens: 'Storm Jam: start a race with 33% Spirit. Fireball joins the boxes', goal: 'Run the high trail' },
@@ -129,3 +129,17 @@ export const roadAt = n => ROAD.find(l => l.n === n);
 export const playLevel = R => ((R.level || 0) < BUILT_LEVELS ? (R.level || 0) + 1 : 0);
 export const starsOf = (R, n) => { const s = (R.stars || {})[n] || {}; return (s.f ? 1 : 0) + (s.g ? 1 : 0) + (s.w ? 1 : 0); };
 export const starText = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+
+// ---------- stars are never spent: at each total they hand over a cosmetic the game already has ----------
+export const STAR_REWARDS = [{ at: 5, trail: 'spark', name: 'Spark trail' }, { at: 10, crystals: 80, name: '80 crystals' }, { at: 15, trail: 'cloud', name: 'Cloud trail' }, { at: 20, skins: true, name: 'a new look for every racer' }, { at: 25, trail: 'storm', name: 'Storm trail' }, { at: 30, crystals: 250, name: '250 crystals' }];
+export const nextStarReward = R => { const n = totalStars(R), r = STAR_REWARDS.find(x => x.at > Math.max(n, R.starPaid || 0)) || null; return r ? { ...r, need: r.at - n } : null; };
+// Pays every milestone reached and not yet paid, once. A trail already bought turns into its price in crystals.
+export function claimStarRewards(R, inv) {
+  const n = totalStars(R), got = [];
+  for (const r of STAR_REWARDS) { if (r.at > n || r.at <= (R.starPaid || 0)) continue; R.starPaid = r.at;
+    if (r.crystals) inv.crystal += r.crystals;
+    if (r.trail) { R.trails = R.trails || { none: 1 }; if (R.trails[r.trail]) inv.crystal += (TRAILS.find(t => t.id === r.trail) || {}).cost || 0; else R.trails[r.trail] = 1; }
+    if (r.skins) { R.skins = R.skins || {}; for (const id of RACER_IDS) { const sk = SKINS[id].find(x => x.cost); if (sk) (R.skins[id] = R.skins[id] || {})[sk.id] = 1; } }
+    got.push(r.name); }
+  return got;
+}

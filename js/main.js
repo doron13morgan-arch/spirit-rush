@@ -1,6 +1,6 @@
 // MKYŌ: Rival Grounds — app shell: screens, menus, saving.
 import { inviteText } from './friend.js';
-import { playLevel, roadAt, ROAD, BUILT_LEVELS, starsOf, starText } from './racers.js';
+import { playLevel, roadAt, ROAD, BUILT_LEVELS, starsOf, starText, nextStarReward, totalStars } from './racers.js';
 import { CHARACTERS, LEVELS, DUEL, RIVALRY, KITS, TILE_ORDER, fiveKinds, DUEL_ENABLED, TILES, CROPS, DECOR, COMPANIONS, RECIPES, QUESTS, STREAK, DAILY } from './config.js';
 import { makeRng } from './board.js';
 import { loadSave, storeSave, wipeSave, freshSave, saveTrouble } from './save.js';
@@ -34,7 +34,8 @@ const app = {
     if (this.screen !== name && this.notify) this.notify.clear(); // waiting notices are stale on a new screen
     this.screen = name;
     for (const s of SCREENS) $('screen-' + s).hidden = s !== name;
-    if (name === 'home') { this.puzzle.stop(); this.home.start(); this.rollDay(); this.refreshHud(); if (this.state.gift && (this.tut.t.completed || this.tut.t.skipped) && !this.storyDue()) this.openGift(); } else this.home.stop();
+    if (name !== 'home' && this.tourEnd) this.tourEnd(true);
+    if (name === 'home') { this.puzzle.stop(); this.home.start(); this.rollDay(); this.refreshHud(); if ((this.state.race.level || 0) >= 1 && !(this.state.race.steps || {}).tour) setTimeout(() => { if (this.screen === 'home' && $('sheet').hidden && $('pager').hidden) this.tourStart(); }, 900); if (this.state.gift && (this.tut.t.completed || this.tut.t.skipped) && !this.storyDue()) this.openGift(); } else this.home.stop();
     if (name !== 'puzzle') this.puzzle.stop();
     if (name !== 'words' && this.words) this.words.stop();
     if (name !== 'duel') { this.duel.stop(); this.lab.close(); }
@@ -58,7 +59,7 @@ const app = {
     $('hud-coins').textContent = s.coins; $('hud-essence').textContent = s.essence;
     $('hud-seeds').textContent = s.inv.seed; $('hud-crystals').textContent = s.inv.crystal;
     this.renderGuide(); { const ch = $('home-chain'); if (ch) ch.innerHTML = this.chainHtml(); }
-    { const lv = playLevel(s.race), d = lv ? roadAt(lv) : null; $('home-race-t').textContent = d ? `Race • Level ${lv}` : 'Race'; $('home-race-s').textContent = d ? `Earn ${d.reward}` : 'Crystals and a seed every race'; }
+    { const lv = playLevel(s.race), d = lv ? roadAt(lv) : null; $('home-race-t').textContent = d ? `Race • Level ${lv}` : 'Race'; const nx = nextStarReward(s.race); $('home-race-s').textContent = (d ? `Earn ${d.reward}` : 'Crystals and a seed every race') + (nx && (s.race.level || 0) >= 1 ? ` · ${nx.need}★ to ${nx.name}` : ''); }
     const ripe = s.plots.some(p => this.home.ripe(p)), growing = s.plots.some(p => p);
     $('home-tip').textContent = ripe ? 'Ready to harvest' : growing ? 'Growing, even while you are away' : 'Tap a plot to plant';
     const done = QUESTS.filter(q => s.daily[q.id] >= q.need).length;
@@ -170,6 +171,36 @@ const app = {
   },
 
   // ---------- bottom sheet ----------
+  // ----- the opening scene: one tap picks the racer and starts the tug -----
+  peachReset() { clearTimeout(this.peT); const st = $('pe-stage'); st.className = 'pe-stage'; st.onclick = null; $('pe-tug').src = 'assets/tug1.webp'; $('pe-q').textContent = 'Who gets the peach?'; $('pe-cap').textContent = 'Tap who you race as.'; for (const n of [2, 3, 4]) { const im = new Image(); im.src = `assets/tug${n}.webp`; } },
+  peach(char, done) {
+    const st = $('pe-stage'), pick = char === 'oni' ? 'o' : 'p', name = char === 'oni' ? 'Oni' : 'Pan Pan';
+    const beats = [{ img: 2, ms: 1000, cls: 'is-pull-' + pick, q: 'Who gets the peach?', cap: `${name} pulls. Hard.` }, { img: 3, ms: 1500, cls: 'is-snap', q: 'You broke the Spirit Tree!', cap: 'The islands drift apart. The gate goes dark.' }, { img: 4, ms: 2600, cls: 'is-dark pick-' + pick, q: 'Carry its light through the gate.', cap: 'The bird has the peach. Tap to run.' }];
+    let i = 0, over = false; const step = () => { if (over) return; clearTimeout(this.peT); if (i >= beats.length) { over = true; st.onclick = null; if (this.screen === 'select') done(); return; } const b = beats[i++]; $('pe-tug').src = `assets/tug${b.img}.webp`; st.className = 'pe-stage is-playing ' + b.cls; $('pe-q').textContent = b.q; $('pe-cap').textContent = b.cap; if (b.cls === 'is-snap') sfx.nope && sfx.nope(); this.peT = setTimeout(step, b.ms); };
+    step(); setTimeout(() => { if (!over) st.onclick = () => { if (i > 1) step(); }; }, 350); // a tap moves the two story lines on early; it cannot skip the choice itself
+  },
+  replayOpening() { this.closeSheet && this.closeSheet(); this.tourEnd(true); this.run.stop(); this.peachPractice = true; this.peachReset(); this.show('select'); },
+  openHelp() {
+    this.sheet({ title: 'How to play', body: `<div class="how-list"><p><b>You run by yourself.</b> Jump low things, slide under high ones, tap the item you pick up.</p><p><b>Finish a race</b> to open the next level. Stars you pick up fill your special.</p><p><b>Seeds grow snacks</b> that help in your next race.</p><button class="btn btn--go" id="how-replay">Replay the opening lesson</button><button class="btn" id="how-tour">Tour the garden</button></div>`, actions: [{ label: 'Close' }],
+      onOpen: root => { root.querySelector('#how-replay').addEventListener('click', () => { sfx.tap(); this.replayOpening(); }); root.querySelector('#how-tour').addEventListener('click', () => { sfx.tap(); this.closeSheet(); this.tourStart(); }); } });
+  },
+  // ----- the cloud spirit's tour: one line per place, a ring on the thing itself -----
+  tourStops() { const g = (x, y, w, h) => ({ garden: [x, y, w, h] }), lvl = this.state.race.level || 0; return [
+    { ...g(52, 266, 70, 70), text: 'The Race Gate. Every race starts here.' }, { ...g(195, 375, 190, 76), text: 'Plots. Plant a seed. It grows while you race.' },
+    { ...g(92, 296, 76, 70), text: 'House. Change racer and try their powers.' }, { ...g(195, 296, 76, 70), text: 'Shrine. Match tiles to win seeds.' },
+    { ...g(298, 296, 76, 70), text: lvl >= 3 ? 'Kitchen. Bake snacks that help you race.' : 'Kitchen. Opens when you finish Level 3.' }, { ...g(152, 256, 100, 100), text: 'The Spirit Tree. Finish levels to grow it back.' },
+    { el: 'home-race', text: 'Race. Always your next level.' }, { el: 'home-road', text: 'Road. Every level and its reward.' }, { el: 'nav-explore', text: 'Games. Mini-games pay seeds and crystals.' }, { el: 'nav-collection', text: 'Stash. Everything you own.' }, { el: 'hud-help', text: 'Need me again? Tap the question mark.' }]; },
+  tourStart() { if (this.screen !== 'home') return; this.tourAt = -1; $('tour').hidden = false; $('guide').classList.add('is-toured'); this.tourStep(1); },
+  tourEnd(quiet) { if ($('tour').hidden) return; $('tour').hidden = true; $('guide').classList.remove('is-toured'); (this.state.race.steps = this.state.race.steps || {}).tour = 1; if (!quiet) this.save(); },
+  tourStep(d) {
+    const stops = this.tourStops(); this.tourAt += d; if (this.tourAt >= stops.length) return this.tourEnd();
+    const st = stops[this.tourAt], host = $('screen-home').getBoundingClientRect(); let r;
+    if (st.garden) { const c = $('home-canvas').getBoundingClientRect(), h = this.home, [x, y, w, hh] = st.garden; r = { left: c.left + h.ox + (x - w / 2) * h.k, top: c.top + h.oy + (y - hh / 2) * h.k, width: w * h.k, height: hh * h.k }; }
+    else { const e = $(st.el); if (!e || !e.getBoundingClientRect().width) return this.tourStep(1); r = e.getBoundingClientRect(); }
+    const ring = $('tour-ring'), card = $('tour-card'), pad = 5; ring.style.left = r.left - host.left - pad + 'px'; ring.style.top = r.top - host.top - pad + 'px'; ring.style.width = r.width + pad * 2 + 'px'; ring.style.height = r.height + pad * 2 + 'px';
+    $('tour-text').textContent = st.text; $('tour-n').textContent = `${this.tourAt + 1} of ${stops.length}`; $('tour-next').textContent = this.tourAt === stops.length - 1 ? 'Got it' : 'Next';
+    const ch = card.offsetHeight || 96, mid = r.top - host.top + r.height / 2, below = r.top - host.top + r.height + 14; card.style.top = (mid < host.height * 0.55 ? Math.min(below, host.height - ch - 10) : Math.max(10, r.top - host.top - ch - 14)) + 'px';
+  },
   sheet({ title, body, actions = [], onOpen }) {
     $('sh-title').textContent = title;
     $('sh-body').innerHTML = body || '';
@@ -312,8 +343,10 @@ const app = {
   // the numbered road: where you are and what the next finishes open
   openRoad() {
     const R = this.state.race, at = playLevel(R);
-    const rows = ROAD.map(l => `<li class="${l.n === at ? 'is-next' : ''} ${l.soon ? 'is-soon' : ''}"><b>${l.n}</b><span>${l.reward}<small>${(R.level || 0) >= l.n ? 'Done · extra star: ' + l.goal : l.opens + ' · extra star: ' + l.goal}</small></span><em>${l.soon ? '' : starText(starsOf(R, l.n))}</em></li>`).join('');
-    this.sheet({ title: 'The road', body: `<ol class="road">${rows}</ol>`, actions: [{ label: at ? `Race • Level ${at}` : 'Race', primary: true, run: () => this.startRivalry() }, { label: 'Close' }] });
+    const missing = l => { const st = (R.stars || {})[l.n] || {}; return [!st.g && l.goal, !st.w && 'Finish first'].filter(Boolean).join(' · '); };
+    const rows = ROAD.map(l => { const done = (R.level || 0) >= l.n, miss = done ? missing(l) : ''; return `<li class="${l.n === at ? 'is-next' : ''} ${l.soon ? 'is-soon' : ''}"><b>${l.n}</b><span>${l.reward}<small>${done ? (miss ? 'Stars left: ' + miss : 'All three stars') : l.opens + ' · extra star: ' + l.goal}</small></span><em>${l.soon ? '' : starText(starsOf(R, l.n))}${done && miss ? `<button class="road-replay" data-replay="${l.n}">Replay</button>` : ''}</em></li>`; }).join('');
+    const nx = nextStarReward(R), head = `<p class="road-stars"><b>${totalStars(R)} of ${BUILT_LEVELS * 3} stars</b>${nx ? ` · ${nx.need} more for ${nx.name}` : ' · every star reward earned'}</p>`;
+    this.sheet({ title: 'The road', body: `${head}<ol class="road">${rows}</ol>`, onOpen: root => root.querySelectorAll('[data-replay]').forEach(b => b.addEventListener('click', () => { sfx.tap(); this.closeSheet(); this.run.stop(); this.show('run'); this.lobby.close(); this.run.start({ level: +b.dataset.replay, pick: this.state.race.racer || this.state.char }); })), actions: [{ label: at ? `Race • Level ${at}` : 'Race', primary: true, run: () => this.startRivalry() }, { label: 'Close' }] });
   },
   // Getting started: one step at a time, in plain words, with one button that takes you there. It reads the save, so it can never get stuck.
   guideSteps() {
@@ -407,7 +440,7 @@ const app = {
         <button class="row" data-act="story"><span><strong>The story</strong><small>How the Spirit World got broken</small></span><em>Open</em></button>
         <button class="row" data-act="switch"><span><strong>Switch character</strong><small>Keeps your island and progress</small></span><em>${CHARACTERS[this.state.char].name}</em></button>
         <button class="row" data-act="erase"><span><strong>Erase save</strong><small>Start over from the title screen</small></span><em>Asks first</em></button></div>
-        <h3>About this build</h3><p>Build 0.52. Music and sound are temporary, made in the browser. ${(window.__artFails || []).length ? 'Art that failed to load on this device: ' + window.__artFails.join(', ') + '.' : 'All art asked for so far has loaded on this device.'} Characters, tiles, crops, scenery, effects and the Yin-Yang artwork are MKYŌ's own art. The race uses MKYŌ's Rush and Course sheets; the earlier battle paintings are kept but unused; the attack and standoff clips were animated from those paintings with Higgsfield as 480p drafts. Companions, decorations and all sounds are temporary stand-ins made in code. Music, online play and purchases are not in this build. Progress is saved in this browser only.</p>`,
+        <h3>About this build</h3><p>Build 0.54. Music and sound are temporary, made in the browser. ${(window.__artFails || []).length ? 'Art that failed to load on this device: ' + window.__artFails.join(', ') + '.' : 'All art asked for so far has loaded on this device.'} Characters, tiles, crops, scenery, effects and the Yin-Yang artwork are MKYŌ's own art. The race uses MKYŌ's Rush and Course sheets; the earlier battle paintings are kept but unused; the attack and standoff clips were animated from those paintings with Higgsfield as 480p drafts. Companions, decorations and all sounds are temporary stand-ins made in code. Music, online play and purchases are not in this build. Progress is saved in this browser only.</p>`,
       actions: [{ label: 'Close' }],
       onOpen: root => {
         root.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => { st[b.dataset.set] = !st[b.dataset.set]; this.applySettings(); this.save(); sfx.tap(); this.openSettings(); }));
@@ -435,18 +468,24 @@ function boot(restored) {
   if (saveTrouble) app.notify.push({ type: 'warning', title: 'Not saved', description: 'This browser is not storing progress.', duration: 2000 });
   app.applySettings();
   $('hud-seed-pill').prepend(tileIcon('seed', 18)); $('hud-crystal-pill').prepend(tileIcon('crystal', 18));
-  $('tt-start').textContent = app.state.char ? 'Continue' : 'Play'; $('op-ver').textContent = 'Build 0.52';
+  $('tt-start').textContent = app.state.char ? 'Continue' : 'Play'; $('op-ver').textContent = 'Build 0.54';
 
   document.addEventListener('pointerdown', unlockAudio, { passive: true });
-  $('tt-start').addEventListener('click', () => { sfx.tap(); if (app.state.char) { app.show('home'); app.nextStory(); } else app.show('select'); }); // first time: the story, then pick a guardian
+  $('tt-start').addEventListener('click', () => { sfx.tap(); if (app.state.char && app.state.race.taught) { app.show('home'); app.nextStory(); } else { app.peachReset(); app.show('select'); } });
+  $('tt-how').addEventListener('click', () => { sfx.tap(); if (app.state.char && app.state.race.taught) app.replayOpening(); else { app.peachReset(); app.show('select'); } });
+  $('hud-help').addEventListener('click', () => { sfx.tap(); app.openHelp(); });
+  $('tour-next').addEventListener('click', () => { sfx.tap(); app.tourStep(1); });
+  $('tour-skip').addEventListener('click', () => { sfx.tap(); app.tourEnd(); });
+  $('run-keep').addEventListener('click', () => { const r = app.run; if (r.les && r.les.hold === 'item') { sfx.tap(); r.les.done.item = 'skipped'; r.les.hold = null; r.setCue(null); r.caption('Reach the gate to restore the island.'); } }); // first time: the story, then pick a guardian
   document.querySelectorAll('#screen-home .chip[title]').forEach(c => c.addEventListener('click', () => { sfx.tap(); app.notify.push({ type: 'reward', title: c.title, description: ({ Coins: 'Buy decorations and buildings.', 'Spirit Seeds': 'Plant them on your farm.', 'Spirit Crystals': 'Restore the Spirit Tree. Earned from tasks and races.' })[c.title] || '' }); }));
   $('op-settings').addEventListener('click', () => { sfx.tap(); app.openSettings(); });
   document.querySelectorAll('[data-char]').forEach(b => b.tagName === 'BUTTON' && b.addEventListener('click', () => {
-    const first = !app.state.char;
+    if (app.peachPractice) { app.peachPractice = false; sfx.ready(); return app.peach(b.dataset.char, () => { app.show('run'); app.lobby.close(); app.run.start({ teach: true, practice: true, pick: b.dataset.char }); }); } // a replay from Help: same scene, nothing saved or paid
+    const first = !app.state.char || !app.state.race.taught;
     app.state.char = b.dataset.char; app.applySettings(); app.save(); sfx.ready();
     app.state.rivalry.unlocked = true; app.save();
     if (first) { try { app.tut.skip(); } catch (e) { /* the old guided chapter is replaced by the Getting started card */ } }
-    if (first && !app.state.race.taught) { app.show('run'); app.lobby.close(); app.run.start({ teach: true }); } // first visit: the 40-second teaching run, before anything else
+    if (first && !app.state.race.taught) app.peach(b.dataset.char, () => { app.show('run'); app.lobby.close(); app.run.start({ teach: true }); }); // first visit: the peach, the crack, then straight into the run
     else app.show('home');
   }));
   $('nav-home').addEventListener('click', () => { sfx.tap(); app.home.walkTo(58, 392).then(() => { app.home.hop(); app.home.say('Home sweet floating home.'); }); });
