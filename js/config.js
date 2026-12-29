@@ -119,9 +119,9 @@ export const REGIONS = [
 
 // ---- daily loop: reasons to come back, never a penalty for missing a day ----
 export const QUESTS = [
-  { id: 'wins', label: 'Win 2 puzzles', need: 2, reward: { coins: 40 } },
+  { id: 'races', label: 'Finish 2 races', need: 2, reward: { coins: 40 } },
   { id: 'harvests', label: 'Harvest 3 crops', need: 3, reward: { seed: 6 } },
-  { id: 'reactions', label: 'Set off 2 elemental reactions', need: 2, reward: { essence: 6 } },
+  { id: 'stars', label: 'Collect 150 Spirit Stars', need: 150, reward: { essence: 6 } },
 ];
 export const STREAK = { base: 30, perDay: 20, cap: 7 };
 export const DAILY = { moves: 20, each: 38, reward: { coins: 100, essence: 10 } };

@@ -10,7 +10,7 @@
 // DRAWN IN CODE (no painted art yet): the terrain itself, water, the slide gate's frame and slats, the rooftop deck, the finish flag.
 // Not used: the Course pack's arches, gates, round ponds and front-view mushrooms: they are painted from the front or from above
 // and do not read correctly side-on.
-import { playLevel, roadAt, BUILT_LEVELS, starsOf, starText, courseOf, TRAILS, wear, claimSkins, SKINS, claimStarRewards, nextStarReward, totalStars } from './racers.js';
+import { playLevel, roadAt, BUILT_LEVELS, starsOf, starText, courseOf, TRAILS, wear, claimSkins, SKINS, claimStarRewards, nextStarReward, totalStars, recordRun, addPassXp, raceXp, passAt, passName, PASS_STEP } from './racers.js';
 import { RUSH } from './config.js';
 import { SPLITS, encodeRun, ghostAt } from './friend.js';
 import { RACERS, DIFFICULTY, skill, lineup, claimUnlocks, drawRacerCell } from './racers.js';
@@ -228,6 +228,8 @@ export class RivalRun {
     const tr = TRAILS.find(t => t.id === s.race.trail); this.trail = tr && tr.sheet && s.race.trails[tr.id] ? tr.sheet : null;
     if (ld && ld.hard) { const more = this.course.boxes.filter(b => !b.give).map(b => ({ x: b.x + 2.2 * H, y: b.y, give: null })); this.course.boxes.push(...more); this.course.boxes.sort((a, b) => a.x - b.x); } // harder levels: boxes come in pairs, so there is always something in your hand
     for (const b of this.course.boxes) b.taken = {}; for (const g of this.course.gems) g.taken = {}; for (const g of this.course.gusts) g.took = {};
+    this.course.zips = []; if (!opts.teach) { const c = this.course, near = [...c.hurdles.map(o => [o.x, o.hw || 30]), ...c.gates.map(o => [o.x, o.len / 2]), ...c.waters.map(o => [o.x, o.w / 2]), ...c.springs.map(o => [o.x, 24]), ...c.pads.map(o => [(o.x0 + o.x1) / 2, (o.x1 - o.x0) / 2]), ...c.boxes.map(o => [o.x, 30]), ...c.plats.map(o => [(o.x0 + o.x1) / 2, (o.x1 - o.x0) / 2])];
+      const busy = x => near.some(([ox, hw]) => Math.abs(ox - x) < hw + 3.4 * H); for (let x = 46 * H; x < c.len - 34 * H; x += 62 * H) { let px = x; for (let n = 0; n < 10 && busy(px); n++) px += 3 * H; if (!busy(px)) c.zips.push({ x: px, took: {} }); } } // placed only on clear, flat road
     const ldef = full && !opts.free ? roadAt(playLevel(s.race)) : null; // the late levels set their own difficulty
     const diff = ldef && ldef.diff ? ldef.diff : DIFFICULTY[s.race.difficulty] ? s.race.difficulty : 'casual'; this.diff = diff;
     const racer = (id, human) => ({ id, human, key: id, name: RACERS[id].name, ai: RACERS[id].ai, sk: human ? (opts.autoSkill || AUTO_SKILL) : skill(id, diff), x: 0, y: 0, vy: 0, ground: true, plat: null, coyote: 0, buffer: 0, held: false, slide: 0, skid: false, stun: 0, stunLen: 0, stunKind: '', safe: 0, guard: 0, float: 0, cloudT: 0, cloudAuto: 0, diveHeld: false, roof: 0, dash: 0, slow: 0, ult: 0, ultKind: '', ults: 0, shield: 0, carry: 0, wet: 0, mood: 0, nap: 0, item: null, rolling: 0, lastItem: null, meter: 0, done: 0, diving: false, dove: false, jumped2: false, diveT: 0, peak: 0, landed: 9, airT: 0, combo: 0, flow: 0, seen: new Set(), plan: new Map(), passAt: {}, useAt: 0, ultAt: 0, warn: 0, st: { boxes: 0, hits: 0, dodges: 0, passes: 0, trips: 0, knocked: 0, blocks: 0, full: 0, used: {} }, actor: { clip: 'idle', clipAt: performance.now(), rest: 'idle' } });
@@ -262,7 +264,7 @@ export class RivalRun {
   // Letting go of Dive: in the spring-back of a cloud bank it is a Cloud Skip; in the air it turns the dive back into an ordinary landing.
   releaseDive() { const m = this.me; if (!m) return; m.diveHeld = false; if (m.cloudT > 0) this.skip(m); else if (!m.ground && m.diving) m.diving = false; }
   // FLOW: every clean action in a row adds one. At 3, 5 and 8 the racer runs 2, 4 and 6 % faster. A trip or a hit resets it. The same rule for all four racers.
-  flowUp(r) { r.flow++; r.st.flow = Math.max(r.st.flow || 0, r.flow); if (r.human) { sfx.flow(r.flow); if (r.flow === 3 || r.flow === 5 || r.flow === 8) { this.say('FLOW ×' + r.flow, '#F0762B'); buzz(10); } } }
+  flowUp(r) { r.flow++; r.st.flow = Math.max(r.st.flow || 0, r.flow); if (r.human) { sfx.flow(r.flow); if (r.flow === 3 || r.flow === 5) { this.say('FLOW ×' + r.flow, '#F0762B'); buzz(10); } else if (r.flow === 8) { this.say('TOP SPEED!', '#F3D34A'); buzz(18); } } }
   flowTier(r) { return r.flow >= 8 ? 3 : r.flow >= 5 ? 2 : r.flow >= 3 ? 1 : 0; }
   rivalSay(kind) { const v = this.rival; if (!v || this.ended || this.t - this.quipAt < 2.5) return; const list = QUIPS[v.id][kind]; if (!list) return; this.quipAt = this.t; this.quip = { id: v.id, text: list[Math.floor(this.rng() * list.length)], until: this.t + 1.8 }; }
   rivalHit(r, from) { if (!this.rival || !from) return; if (from === this.rival && r === this.me) { this.rv.hitMe++; this.rivalSay('hit'); } else if (from === this.me && r === this.rival) { this.rv.hitThem++; this.rivalSay('hurt'); } }
@@ -296,7 +298,7 @@ export class RivalRun {
     if (r.stun > 0) return RUSH.speed * RUSH.hitKeeps;
     const go = Math.min(1, 0.3 + (this.t - this.goAt) / RUSH.accelSecs * 0.7), hill = r.ground && !r.plat ? Math.max(0.94, Math.min(1.1, 1 - this.slope(r.x) * 0.7)) : 1;
     const fast = Math.min(RUSH.speedCap, Math.max(r.ult > 0 ? RUSH.ultBy : 1, r.dash > 0 ? RUSH.dashBy : 1, r.diving ? RUSH.diveBy : 1, r.carry > 0 ? RUSH.carryBy : 1) * (r.plat ? RUSH.upperBy : 1)); // the fastest single effect counts; nothing stacks past the cap
-    return RUSH.speed * go * hill * fast * (r.slow > 0 ? RUSH.slowBy : 1) * (r.wet > 0 ? RUSH.wetBy : 1) * (1 + 0.02 * this.flowTier(r));
+    return RUSH.speed * go * hill * fast * (r.slow > 0 ? RUSH.slowBy : 1) * (r.wet > 0 ? RUSH.wetBy : 1) * (1 + [0, 0.03, 0.06, 0.1][this.flowTier(r)]); // momentum: clean running is the fastest thing in the game
   }
   places() { return [...this.racers].sort((a, b) => (a.done && b.done ? a.done - b.done : a.done ? -1 : b.done ? 1 : b.x - a.x)); }
 
@@ -396,8 +398,10 @@ export class RivalRun {
     if (r.ground && onRoad && r.stun <= 0) for (const s of c.springs) if (Math.abs(s.x - r.x) < 18) { r.vy = RUSH.springJump; r.ground = false; r.coyote = 0; r.slide = 0; r.airT = 0; r.dove = false; r.jumped2 = false; r.peak = 0; s.squash = this.t; if (r.human) { sfx.reaction(); buzz(14); } }
     // petal gusts: only in the air. Carried forward, a little lift, and one step of flow
     for (const gu of c.gusts) if (!gu.took[r.key] && !r.ground && r.stun <= 0 && Math.abs(gu.x - r.x) < 34 && r.y > 0.4 * H && r.y < 2.6 * H) { gu.took[r.key] = this.t; r.carry = Math.max(r.carry, 1.2); r.vy = Math.max(r.vy, RUSH.jump * 0.42); r.dove = false; this.flowUp(r); r.meter = Math.min(100, r.meter + RUSH.meter.clear); r.st.gusts = (r.st.gusts || 0) + 1; if (r.human) { gu.hitAt = this.t; this.say('PETAL GUST!', '#D6A447'); sfx.gust(); buzz(12); } }
-    // crystals
-    for (const g of c.gems) if (!g.taken[r.key] && Math.abs(g.x - r.x) < 24 && Math.abs(r.y + bodyH / 2 - g.y) < bodyH / 2 + 16) {
+    // zip strips: run over one on the road for a short burst
+    if (r.ground && onRoad && r.stun <= 0) for (const z of c.zips) if (!z.took[r.key] && Math.abs(z.x - r.x) < 30) { z.took[r.key] = this.t; r.dash = Math.max(r.dash, 1.1); r.st.zips = (r.st.zips || 0) + 1; this.flowUp(r); if (r.human) { this.say('ZIP!', '#F3D34A'); sfx.gust(); buzz(12); } }
+    // crystals (at full flow they are drawn in from a little further away)
+    for (const g of c.gems) if (!g.taken[r.key] && Math.abs(g.x - r.x) < (this.flowTier(r) === 3 ? 44 : 24) && Math.abs(r.y + bodyH / 2 - g.y) < bodyH / 2 + (this.flowTier(r) === 3 ? 40 : 16)) {
       g.taken[r.key] = 1; r.combo++; r.meter = Math.min(100, r.meter + (g.gold ? RUSH.meter.starGold : RUSH.meter.star)); r.st.stars = (r.st.stars || 0) + 1;
       if (r.combo % 20 === 0) r.carry = Math.max(r.carry, 0.8);
       if (r.human) { this.gems += g.gold ? 3 : 1; sfx.match(1 + r.combo % 7); this.pops.push({ x: g.x, y: g.y, t: 0 }); }
@@ -582,12 +586,13 @@ export class RivalRun {
         if (firstFinish && lvl === 10) { R.skins = R.skins || {}; for (const id of Object.keys(RACERS)) { const sk = (SKINS[id] || []).find(x => x.wins); if (sk) (R.skins[id] = R.skins[id] || {})[sk.id] = 1; } }
         if (me.done && this.splits.length === SPLITS - 1) { const code = encodeRun({ course: this.courseId, racer: me.id, skin: (R.skin || {})[me.id], name: R.name || 'Friend', splits: [...this.splits, +me.done.toFixed(2)] }); if (code) R.myCode = code; this.myCode = code; }
         if (won) { R.winsBy = R.winsBy || {}; R.winsBy[me.id] = (R.winsBy[me.id] || 0) + 1; } this.newSkins = claimSkins(R);
-        const cid = this.courseId; if (me.done && (!R.best[cid] || me.done < R.best[cid])) { newBest = !!R.best[cid]; R.best[cid] = +me.done.toFixed(1); }
+        const cid = this.courseId; if (me.done) recordRun(R, cid, me.done, me.id);
+        if (me.done && (!R.best[cid] || me.done < R.best[cid])) { newBest = !!R.best[cid]; R.best[cid] = +me.done.toFixed(1); }
         if (won) { s.rivalry.wins++; this.app.tut.emit('DUEL_WON'); if (!s.rivalry.art) s.rivalry.art = true; } else s.rivalry.losses++;
         s.rivalry.rushTaught = true; this.unlocks = claimUnlocks(R);
       }
-      const starGot = claimStarRewards(R, s.inv);
-      this.app.save(); this.settled = { lvl, firstFinish, gotSeed, sample, goal, reward, held: heldBefore, starGot };
+      const starGot = claimStarRewards(R, s.inv), xp = raceXp(place, me.st.stars, me.st.flow), passGot = addPassXp(s, xp); if (s.daily) { s.daily.races = (s.daily.races || 0) + 1; s.daily.stars = (s.daily.stars || 0) + (me.st.stars || 0); }
+      this.app.save(); this.settled = { lvl, firstFinish, gotSeed, sample, goal, reward, held: heldBefore, starGot, xp, passGot };
     }
     const S = this.settled || { lvl, goal, reward: 0 };
     for (const r of this.racers) { if (!r.done) r.done = 0; const a = r.actor; a.clip = order[0] === r ? 'cheer' : 'defeat'; a.clipAt = performance.now(); a.rest = a.clip; r.stun = 0; }
@@ -614,7 +619,8 @@ export class RivalRun {
     $('run-res-line').textContent = teach ? road : note;
     const nx = nextStarReward(R), starLine = (S.starGot && S.starGot.length ? `<li class="aw-got">${totalStars(R)} stars • You earned ${S.starGot.join(' and ')}!</li>` : '') + (nx ? `<li class="aw-next">${nx.need} more star${nx.need === 1 ? '' : 's'} for ${nx.name}</li>` : '');
     $('run-res-awards').innerHTML = awards ? `<li class="aw-head"><b>${haveN}/3 stars${openMsg}</b></li>` + awards + starLine : ''; $('run-res-awards').hidden = !awards;
-    $('run-res-road').innerHTML = teach ? (S.gotSeed ? '<span>+1 Cloud Wheat seed • Grow wheat for a shield bun.</span>' : '') : `${road ? `<span>${road}</span>` : ''}<b>${ahead}</b>`;
+    const pa = passAt(R), passLine = S.xp ? `<span class="res-pass">+${S.xp} Pass XP · Tier ${pa.tier}${pa.next ? ` · ${PASS_STEP - pa.into} XP to ${passName(pa.next)}` : ' · pass complete'}${S.passGot && S.passGot.length ? `<b>Pass reward: ${S.passGot.join(', ')}!</b>` : ''}</span>` : '';
+    $('run-res-road').innerHTML = passLine + (teach ? (S.gotSeed ? '<span>+1 Cloud Wheat seed • Grow wheat for a shield bun.</span>' : '') : `${road ? `<span>${road}</span>` : ''}<b>${ahead}</b>`);
     $('run-result').classList.toggle('is-teach', teach); $('run-again').textContent = teach || (S.firstFinish && nextN) ? 'Next Race' : nextN ? 'Retry' : 'Race Again'; $('run-home2').textContent = teach && S.gotSeed ? 'Plant wheat' : 'Garden';
     $('run-res-title').textContent = teach ? `${nth[place]} place • Island restored` : won ? 'You win!' : nth[place] + ' place';
     if (teach) { this.caption(''); this.setCue(null); }
@@ -721,6 +727,8 @@ export class RivalRun {
     if (!this.ended) { const lead = Math.max(...this.racers.map(q => q.x)), fxw = Math.min(c.len + 3 * H, lead + 7 * H), up = c.forks.some(f => fxw > f.x && fxw < f.x1) ? 3.6 : 2.5; this.fruitY = (this.fruitY || 2.5) + (up - (this.fruitY || 2.5)) * 0.04; const chased = lead === me.x && this.t - this.goAt > 3; if (vis(fxw)) this.kcell(ctx, 'k_bird', chased ? 8 + Math.floor(now / 100) % 4 : Math.floor(now / 90) % 8, this.sx(fxw), this.sy(this.fruitY * H + Math.sin(now * 0.004) * 8, fxw), 1.9 * H * k); }
     // ----- racers -----
     const ah = H * k;
+    for (const z of c.zips) if (vis(z.x)) { const px = this.sx(z.x), py = this.sy(0, z.x) - 5 * k, ph = calm ? 0 : Math.floor(now / 110) % 3; ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; // three arrows painted on the road
+      for (let i = 0; i < 3; i++) { const ox = px + (i - 1) * 19 * k; for (const [w, col] of [[7 * k, '#38251D'], [3.6 * k, i === ph ? '#FFF5DF' : '#F3D34A']]) { ctx.lineWidth = w; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(ox - 6 * k, py - 7 * k); ctx.lineTo(ox + 5 * k, py); ctx.lineTo(ox - 6 * k, py + 7 * k); ctx.stroke(); } } ctx.restore(); }
     if (this.ghost && !this.ended && this.count <= 0) { const gx = ghostAt(this.ghost, this.t - this.goAt) * c.len; if (vis(gx)) { const px = this.sx(gx), py = this.sy(0, gx); // a friend's recorded run: see-through, labelled, never in the way
       drawRacerCell(ctx, art, ready, this.ghost.racer, 'run', Math.floor(now / 80) % 8, px, py, ah, 0.5, this.ghost.skin);
       const tag = `${this.ghost.name} · recorded`; ctx.font = `800 ${12 * k + 4}px Nunito, Arial, sans-serif`; ctx.textAlign = 'center'; const tw = ctx.measureText(tag).width + 14; ctx.fillStyle = 'rgba(255,246,229,.9)'; roundRect(ctx, px - tw / 2, py - ah * 1.32 - 18, tw, 22, 11); ctx.fill(); ctx.fillStyle = INK; ctx.textBaseline = 'middle'; ctx.fillText(tag, px, py - ah * 1.32 - 6); } }

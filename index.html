@@ -617,7 +617,7 @@ body.big{font-size:18px}
   <div class="guide" id="guide" hidden></div>
   <div class="play-card">
     <button class="btn btn--go home-race" id="home-race"><span id="home-race-t">Race</span><small id="home-race-s"></small></button>
-    <button class="chain-btn" id="home-chain" aria-label="How mini games, seeds, crops and snacks feed the race"></button><button class="how" id="home-how" hidden><b>Garden</b> snacks boost your race · <b>Match</b> pays seeds · <b>Words</b> pay crystals<i>How it works ›</i></button><div class="play-alt"><span><small id="hc-sub">Level 1 · Home Island</small><b id="hc-name">First Sprout</b></span><span class="play-btns"><button class="btn" id="home-road">Road</button><button class="btn" id="nav-play">Mini games · win seeds</button></span><button class="btn invite" id="home-invite">Send to a friend</button></div>
+    <button class="chain-btn" id="home-chain" aria-label="How mini games, seeds, crops and snacks feed the race"></button><button class="how" id="home-how" hidden><b>Garden</b> snacks boost your race · <b>Match</b> pays seeds · <b>Words</b> pay crystals<i>How it works ›</i></button><div class="play-alt"><span><small id="hc-sub">Level 1 · Home Island</small><b id="hc-name">First Sprout</b></span><span class="play-btns"><button class="btn" id="home-road">Road</button><button class="btn" id="home-board">Leaderboard</button><button class="btn" id="nav-play">Mini games · win seeds</button></span><button class="btn invite" id="home-invite">Send to a friend</button></div>
   </div>
   <nav class="nav" aria-label="Main">
     <button id="nav-home" class="is-here"><i class="ni" style="background-image:url(assets/kn_garden.webp)"></i>Garden</button>
@@ -1080,6 +1080,41 @@ body .op-how{min-height:44px;padding:0 14px;background:none;border:0;box-shadow:
 
 #sheet .how-line{font:700 20px/1.2 var(--font-display)!important;color:var(--ink-primary)}
 .pe-stage.is-dark .pe-gate{filter:brightness(.6) saturate(.5)!important}
+
+/* build 0.56: the leaderboard */
+#home-board::before{content:"";flex:none;width:30px;height:30px;background:url(assets/kn_race.webp) center/contain no-repeat}
+body .play-alt .invite{grid-column:1 / -1}
+.lb{display:flex;flex-direction:column;gap:8px}
+.lb-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:999px;background:var(--color-paper-dark,#EBDCC0)}
+.lb-tabs button{min-height:40px;border-radius:999px;font:800 14px/1 var(--font-body);color:var(--ink-body);background:none}.lb-tabs button.is-on{background:var(--ink-primary);color:#FFF8E8}
+.lb-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}.lb-chips button{flex:none;min-height:40px;padding:0 12px;border-radius:999px;border:2px solid rgba(56,37,29,.3);font:800 13px/1 var(--font-body);color:var(--ink-primary);background:#FFF8E8}.lb-chips button.is-on{background:#F3E2B8;border-color:var(--ink-primary)}
+#sheet .lb-head{margin:0;font:700 16px/1.3 var(--font-body)!important;color:var(--ink-primary)}.lb-head b{font-family:var(--font-display);font-size:18px}.lb-head small{display:block;font-weight:700;color:var(--ink-secondary)}
+.lb-list{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.lb-list li{display:grid;grid-template-columns:30px 1fr auto auto;gap:8px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--color-paper-dark,#EBDCC0)}
+.lb-list li>b{font:700 18px/1 var(--font-display);text-align:center}.lb-list li strong{display:block;font:800 15px/1.15 var(--font-body);color:var(--ink-primary)}.lb-list li small{display:block;color:var(--ink-secondary);font-weight:700}
+.lb-list li em{font:700 16px/1 var(--font-display);font-style:normal;font-variant-numeric:tabular-nums;color:var(--ink-primary)}
+.lb-list li.is-me{background:#FFF8E8;outline:3px solid #B8862B}.lb-list li.lb-empty{display:block;text-align:center;font-weight:700;color:var(--ink-secondary)}
+.lb-race{min-height:40px;padding:0 12px;border-radius:999px;background:var(--ink-primary);color:#FFF8E8;font:800 12px/1 var(--font-body)}
+#sheet .lb-target{margin:0;padding:8px 10px;border-radius:12px;border:2px dashed rgba(56,37,29,.35);font:800 14px/1.3 var(--font-body)!important;color:var(--ink-primary);text-align:center}
+#sheet .lb-hist{margin:0;font:700 13px/1.3 var(--font-body)!important;color:var(--ink-body);text-align:center}
+.lb-acts{display:grid;grid-template-columns:1fr 1fr;gap:6px}.lb-acts .btn{min-height:46px;font-size:14px}.lb-acts .btn--go{grid-column:1 / -1}
+#sheet .lb-note{margin:0;font:600 12px/1.35 var(--font-body)!important;color:var(--ink-secondary);text-align:center}
+
+body .play-alt #home-road,body .play-alt #home-board{width:100%!important;justify-self:stretch}
+
+body .play-alt{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px}body .play-alt .play-btns{display:contents!important}
+body .play-alt .btn{max-width:none!important;width:100%!important;margin:0!important;min-width:0}body .play-alt .invite{grid-column:1 / -1}
+
+/* build 0.57: the Spirit Pass */
+.pass{padding:10px 12px;border-radius:14px;background:#FFF8E8;border:2.5px solid #B8862B;margin-bottom:10px}
+.pass h3{margin:0 0 2px}.pass h3 small{font:800 11px/1 var(--font-body);color:var(--ink-secondary);margin-left:6px}
+#sheet .pass-at{margin:0 0 6px;font:700 14px/1.2 var(--font-body)!important;color:var(--ink-primary)}
+.pass-bar{height:12px;border-radius:999px;background:var(--color-paper-dark,#EBDCC0);overflow:hidden;border:2px solid var(--ink-primary)}.pass-bar i{display:block;height:100%;background:linear-gradient(#FFD76A,#E8A42B)}
+.pass-next{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px}.pass-next li{display:grid;grid-template-columns:28px 1fr;gap:8px;align-items:center;font:700 13px/1.2 var(--font-body);color:var(--ink-body)}.pass-next b{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink-primary);color:#FFF8E8;font:700 13px/1 var(--font-display)}
+#sheet .pass-how{margin:8px 0 0;font:600 12px/1.35 var(--font-body)!important;color:var(--ink-secondary)}
+.pass-titles{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.pass-titles small{width:100%;font-weight:800;color:var(--ink-secondary)}
+.pass-titles button{min-height:40px;padding:0 12px;border-radius:999px;border:2px solid rgba(56,37,29,.3);background:#FFF8E8;font:800 13px/1 var(--font-body);color:var(--ink-primary)}.pass-titles button.is-on{background:var(--ink-primary);color:#FFF8E8;border-color:var(--ink-primary)}
+.res-pass{display:block;font:800 13px/1.3 var(--font-body);color:#7A5A14}.res-pass b{display:block;color:#2F6B57}
 </style>
 <script type="module" src="js/main.js"></script>
 </body>

@@ -1,6 +1,7 @@
 // MKYŌ: Rival Grounds — app shell: screens, menus, saving.
 import { inviteText } from './friend.js';
-import { playLevel, roadAt, ROAD, BUILT_LEVELS, starsOf, starText, nextStarReward, totalStars } from './racers.js';
+import { playLevel, roadAt, ROAD, BUILT_LEVELS, starsOf, starText, nextStarReward, totalStars, COURSES, courseOf, RACERS, weekKey, weekEnds, weeklyCourse, clock, boardRows, PASS, PASS_STEP, passAt, passName, addPassXp } from './racers.js';
+import { decodeRun } from './friend.js';
 import { CHARACTERS, LEVELS, DUEL, RIVALRY, KITS, TILE_ORDER, fiveKinds, DUEL_ENABLED, TILES, CROPS, DECOR, COMPANIONS, RECIPES, QUESTS, STREAK, DAILY } from './config.js';
 import { makeRng } from './board.js';
 import { loadSave, storeSave, wipeSave, freshSave, saveTrouble } from './save.js';
@@ -118,21 +119,22 @@ const app = {
   openToday() {
     const s = this.state, rival = CHARACTERS[CHARACTERS[s.char].rival].name;
     const rows = QUESTS.map(q => {
-      const have = Math.min(q.need, s.daily[q.id]), done = have >= q.need, got = s.daily.claimed[q.id];
+      const have = Math.min(q.need, s.daily[q.id] || 0), done = have >= q.need, got = s.daily.claimed[q.id];
       const prize = Object.keys(q.reward).map(k => q.reward[k] + ' ' + (k === 'seed' ? 'seeds' : k)).join(', ');
-      return `<button class="row ${got ? 'is-on' : ''}" data-quest="${q.id}" ${done && !got ? '' : 'aria-disabled="true"'}><span><strong>${q.label}</strong><small>${have} of ${q.need}</small></span><em>${got ? 'Claimed' : done ? 'Claim ' + prize : prize}</em></button>`;
+      return `<button class="row ${got ? 'is-on' : ''}" data-quest="${q.id}" ${done && !got ? '' : 'aria-disabled="true"'}><span><strong>${q.label}</strong><small>${have} of ${q.need}</small></span><em>${got ? 'Claimed' : (done ? 'Claim ' : '') + prize + ' + 40 XP'}</em></button>`;
     }).join('');
     this.sheet({
       title: 'Today',
       body: `<h3>${rival}'s challenge</h3><div class="rows"><button class="row ${s.daily.challenge ? 'is-on' : ''}" data-daily><span><strong>Beat today's board</strong><small>Same board for every player today. ${DAILY.moves} moves.</small></span><em>${s.daily.challenge ? 'Done · replay' : DAILY.reward.coins + ' coins'}</em></button></div>
-        <h3>Quests</h3><div class="rows">${rows}</div><p style="margin-top:10px">New quests and a new board every day. Miss a day and nothing is lost.</p>`,
+        ${this.passCard()}<h3>Quests</h3><div class="rows">${rows}</div><p style="margin-top:10px">New quests and a new board every day. Miss a day and nothing is lost.</p>`,
       actions: [{ label: 'Close' }],
       onOpen: root => {
         root.querySelector('[data-daily]').addEventListener('click', () => { sfx.tap(); this.startDaily(); });
+        root.querySelectorAll('[data-title]').forEach(b => b.addEventListener('click', () => { sfx.tap(); s.race.title = b.dataset.title; this.save(); this.openToday(); }));
         root.querySelectorAll('[data-quest]').forEach(b => b.addEventListener('click', () => {
           const q = QUESTS.find(x => x.id === b.dataset.quest);
-          if (s.daily[q.id] < q.need || s.daily.claimed[q.id]) { sfx.nope(); return; }
-          s.daily.claimed[q.id] = true; s.coins += q.reward.coins || 0; s.essence += q.reward.essence || 0; s.inv.seed += q.reward.seed || 0;
+          if ((s.daily[q.id] || 0) < q.need || s.daily.claimed[q.id]) { sfx.nope(); return; }
+          s.daily.claimed[q.id] = true; addPassXp(s, 40); s.coins += q.reward.coins || 0; s.essence += q.reward.essence || 0; s.inv.seed += q.reward.seed || 0;
           sfx.coin(); this.save(); this.refreshHud(); this.openToday();
         }));
       },
@@ -207,12 +209,43 @@ const app = {
         q('how-next').addEventListener('click', () => { sfx.tap(); at = Math.min(cards.length - 1, at + 1); draw(); }); q('how-back').addEventListener('click', () => { sfx.tap(); at = Math.max(0, at - 1); draw(); });
         q('how-replay').addEventListener('click', () => { sfx.tap(); this.replayOpening(); }); q('how-tour').addEventListener('click', () => { sfx.tap(); this.closeSheet(); if (this.screen !== 'home') this.show('home'); setTimeout(() => this.tourStart(), 400); }); draw(); } });
   },
+  // ----- the Spirit Pass card: where you are, what is next, and the title you wear -----
+  passCard() {
+    const R = this.state.race, pa = passAt(R), titles = Object.keys(R.titles || {}), upcoming = PASS.slice(pa.tier, pa.tier + 3).map((t, i) => `<li><b>${pa.tier + i + 1}</b><span>${passName(t)}</span></li>`).join('');
+    return `<div class="pass"><h3>Spirit Pass <small>free · never expires</small></h3><p class="pass-at"><b>Tier ${pa.tier} of ${PASS.length}</b>${pa.next ? ` · ${pa.into} / ${PASS_STEP} XP` : ' · complete'}</p><div class="pass-bar"><i style="width:${Math.round(pa.into / PASS_STEP * 100)}%"></i></div>
+      ${upcoming ? `<ol class="pass-next">${upcoming}</ol>` : ''}<p class="pass-how">Every race pays XP: more for placing higher, collecting stars and holding top speed. Quests pay 40.</p>
+      ${titles.length ? `<div class="pass-titles"><small>Your title</small>${titles.map(t => `<button class="${R.title === t ? 'is-on' : ''}" data-title="${t}">${t}</button>`).join('')}</div>` : ''}</div>`;
+  },
+  // ----- the leaderboard: your times and your friends' recorded runs. Nothing on it is invented. -----
+  openBoard(tab, course) {
+    const R = this.state.race, esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), wkCourse = weeklyCourse(); tab = tab || 'week'; course = tab === 'week' ? wkCourse : course || R.pick || wkCourse;
+    const rows = boardRows(R, course, tab === 'week'), me = rows.find(r => r.me), others = rows.filter(r => !r.me), ends = weekEnds(), left = Math.max(0, ends - Date.now()), d = Math.floor(left / 864e5), h = Math.floor(left % 864e5 / 36e5);
+    const when = ends.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    let target;
+    if (!me) target = others.length ? `Finish once to set your time. ${esc(others[0].name)} leads with ${clock(others[0].time)}.` : 'Finish once to set your time.';
+    else if (!others.length) target = `Your best is ${clock(me.time)}. Set a time, then invite a friend.`;
+    else if (me.rank === 1) { const nx = rows[rows.indexOf(me) + 1]; target = nx ? `You lead. ${esc(nx.name)} is ${(nx.time - me.time).toFixed(2)} s behind.` : `You lead with ${clock(me.time)}.`; }
+    else { const up = rows[rows.indexOf(me) - 1]; target = `${esc(up.name)} ${clock(up.time)} • You ${clock(me.time)} • Cut ${(me.time - up.time + 0.01).toFixed(2)} s to pass ${esc(up.name)}.`; }
+    const list = rows.length ? rows.map(r => `<li class="${r.me ? 'is-me' : ''}"><b>${r.rank}</b><span><strong>${esc(r.me ? (R.name || 'You') + (R.name ? ' (you)' : '') : r.name)}</strong><small>${(RACERS[r.racer] || {}).name || ''}${r.me ? (R.title ? ' · ' + esc(R.title) : '') : ' · recorded run'}</small></span><em>${clock(r.time)}</em>${r.me ? '' : `<button class="lb-race" data-idx="${r.idx}">Race</button>`}</li>`).join('') : '<li class="lb-empty">No times yet.</li>';
+    const mine = tab === 'all' ? ((R.log || {})[course] || []) : [], hist = mine.length > 1 ? `<p class="lb-hist"><b>Your best runs</b> ${mine.map(x => clock(x.t)).join(' · ')}</p>` : '';
+    const last = tab === 'week' && R.weekly && R.weekly.last ? `<p class="lb-hist">Last week: ${courseOf(R.weekly.last.course).name}, ${clock(R.weekly.last.best)}</p>` : '';
+    const chips = tab === 'all' ? `<div class="lb-chips">${COURSES.map(c => `<button class="${c.id === course ? 'is-on' : ''}" data-course="${c.id}">${c.name}</button>`).join('')}</div>` : '';
+    this.sheet({ title: 'Leaderboard', body: `<div class="lb"><div class="lb-tabs"><button class="${tab === 'week' ? 'is-on' : ''}" data-tab="week">This week</button><button class="${tab === 'all' ? 'is-on' : ''}" data-tab="all">All time</button></div>${chips}
+      <p class="lb-head"><b>${courseOf(course).name}</b> · Fastest time wins${tab === 'week' ? `<small>New course ${when} · ${d ? d + ' d ' : ''}${h} h left</small>` : ''}</p><ol class="lb-list">${list}</ol><p class="lb-target">${target}</p>${hist}${last}
+      <div class="lb-acts"><button class="btn btn--go" id="lb-try">Try course</button><button class="btn" id="lb-invite">Invite a friend</button><button class="btn" id="lb-code">Add a friend's code</button></div>
+      <p class="lb-note">Friends' times come from the race codes they send you. A worldwide board needs online play, which is not built yet.</p></div>`, actions: [{ label: 'Close' }],
+      onOpen: root => { const go = opts => { sfx.tap(); this.closeSheet(); this.tourEnd(true); this.run.stop(); this.show('run'); this.lobby.close(); this.run.start({ course, free: true, level: 10, pick: R.racer || this.state.char, ...opts }); };
+        root.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { sfx.tap(); this.openBoard(b.dataset.tab, course); })); root.querySelectorAll('[data-course]').forEach(b => b.addEventListener('click', () => { sfx.tap(); this.openBoard('all', b.dataset.course); }));
+        root.querySelector('#lb-try').addEventListener('click', () => go({})); root.querySelector('#lb-invite').addEventListener('click', () => { sfx.tap(); this.invite(); });
+        root.querySelector('#lb-code').addEventListener('click', () => { sfx.tap(); this.closeSheet(); this.lobby.friend(); });
+        root.querySelectorAll('.lb-race').forEach(b => b.addEventListener('click', () => { const f = (R.friends || [])[+b.dataset.idx], run = f && decodeRun(f.code); if (!run || run.error) { sfx.nope(); return; } go({ ghost: run }); })); } });
+  },
   // ----- the cloud spirit's tour: one line per place, a ring on the thing itself -----
   tourStops() { const g = (x, y, w, h) => ({ garden: [x, y, w, h] }), lvl = this.state.race.level || 0; return [
     { ...g(52, 266, 70, 70), text: 'The Race Gate. Every race starts here.' }, { ...g(195, 375, 190, 76), text: 'Plots. Plant a seed. It grows while you race.' },
     { ...g(92, 296, 76, 70), text: 'House. Change racer and try their powers.' }, { ...g(195, 296, 76, 70), text: 'Shrine. Match tiles to win seeds.' },
     { ...g(298, 296, 76, 70), text: lvl >= 3 ? 'Kitchen. Bake snacks that help you race.' : 'Kitchen. Opens when you finish Level 3.' }, { ...g(152, 256, 100, 100), text: 'The Spirit Tree. Finish levels to grow it back.' },
-    { el: 'home-race', text: 'Race. Always your next level.' }, { el: 'home-road', text: 'Road. Every level and its reward.' }, { el: 'nav-explore', text: 'Games. Mini-games pay seeds and crystals.' }, { el: 'nav-collection', text: 'Stash. Everything you own.' }, { el: 'hud-help', text: 'Need me again? Tap the question mark.' }]; },
+    { el: 'home-race', text: 'Race. Always your next level.' }, { el: 'home-road', text: 'Road. Every level and its reward.' }, { el: 'home-board', text: 'Leaderboard. Beat your friends\' times.' }, { el: 'nav-explore', text: 'Games. Mini-games pay seeds and crystals.' }, { el: 'nav-collection', text: 'Stash. Everything you own.' }, { el: 'hud-help', text: 'Need me again? Tap the question mark.' }]; },
   tourStart() { if (this.screen !== 'home') return; this.tourAt = -1; $('tour').hidden = false; $('guide').classList.add('is-toured'); this.tourStep(1); },
   tourEnd(quiet) { if ($('tour').hidden) return; $('tour').hidden = true; stopSprite(document.querySelector('.tour-face')); $('guide').classList.remove('is-toured'); (this.state.race.steps = this.state.race.steps || {}).tour = 1; if (!quiet) this.save(); },
   tourStep(d) {
@@ -464,7 +497,7 @@ const app = {
         <button class="row" data-act="story"><span><strong>The story</strong><small>How the Spirit World got broken</small></span><em>Open</em></button>
         <button class="row" data-act="switch"><span><strong>Switch character</strong><small>Keeps your island and progress</small></span><em>${CHARACTERS[this.state.char].name}</em></button>
         <button class="row" data-act="erase"><span><strong>Erase save</strong><small>Start over from the title screen</small></span><em>Asks first</em></button></div>
-        <h3>About this build</h3><p>Build 0.55. Music and sound are temporary, made in the browser. ${(window.__artFails || []).length ? 'Art that failed to load on this device: ' + window.__artFails.join(', ') + '.' : 'All art asked for so far has loaded on this device.'} Characters, tiles, crops, scenery, effects and the Yin-Yang artwork are MKYŌ's own art. The race uses MKYŌ's Rush and Course sheets; the earlier battle paintings are kept but unused; the attack and standoff clips were animated from those paintings with Higgsfield as 480p drafts. Companions, decorations and all sounds are temporary stand-ins made in code. Music, online play and purchases are not in this build. Progress is saved in this browser only.</p>`,
+        <h3>About this build</h3><p>Build 0.57. Music and sound are temporary, made in the browser. ${(window.__artFails || []).length ? 'Art that failed to load on this device: ' + window.__artFails.join(', ') + '.' : 'All art asked for so far has loaded on this device.'} Characters, tiles, crops, scenery, effects and the Yin-Yang artwork are MKYŌ's own art. The race uses MKYŌ's Rush and Course sheets; the earlier battle paintings are kept but unused; the attack and standoff clips were animated from those paintings with Higgsfield as 480p drafts. Companions, decorations and all sounds are temporary stand-ins made in code. Music, online play and purchases are not in this build. Progress is saved in this browser only.</p>`,
       actions: [{ label: 'Close' }],
       onOpen: root => {
         root.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => { st[b.dataset.set] = !st[b.dataset.set]; this.applySettings(); this.save(); sfx.tap(); this.openSettings(); }));
@@ -492,12 +525,13 @@ function boot(restored) {
   if (saveTrouble) app.notify.push({ type: 'warning', title: 'Not saved', description: 'This browser is not storing progress.', duration: 2000 });
   app.applySettings();
   $('hud-seed-pill').prepend(tileIcon('seed', 18)); $('hud-crystal-pill').prepend(tileIcon('crystal', 18));
-  $('tt-start').textContent = app.state.char ? 'Continue' : 'Play'; $('op-ver').textContent = 'Build 0.55';
+  $('tt-start').textContent = app.state.char ? 'Continue' : 'Play'; $('op-ver').textContent = 'Build 0.57';
 
   document.addEventListener('pointerdown', unlockAudio, { passive: true });
   $('tt-start').addEventListener('click', () => { sfx.tap(); if (app.state.char && app.state.race.taught) { app.show('home'); app.nextStory(); } else { app.peachReset(); app.show('select'); } });
   $('tt-how').addEventListener('click', () => { sfx.tap(); if (app.state.char && app.state.race.taught) app.openHelp(); else { app.peachReset(); app.show('select'); } });
   $('hud-help').addEventListener('click', () => { sfx.tap(); app.openHelp(); });
+  $('home-board').addEventListener('click', () => { sfx.tap(); app.openBoard(); });
   $('tour-next').addEventListener('click', () => { sfx.tap(); app.tourStep(1); });
   $('tour-skip').addEventListener('click', () => { sfx.tap(); app.tourEnd(); });
   $('run-keep').addEventListener('click', () => { const r = app.run; if (r.les && r.les.hold === 'item') { sfx.tap(); r.les.done.item = 'skipped'; r.les.hold = null; r.setCue(null); r.caption('Reach the gate to restore the island.'); } }); // first time: the story, then pick a guardian

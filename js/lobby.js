@@ -63,7 +63,7 @@ export class RaceLobby {
       onOpen: root => { const q = id => root.querySelector('#' + id), msg = t => { q('fr-msg').textContent = t; };
         q('fr-name').addEventListener('change', () => { R.name = q('fr-name').value.replace(/[^A-Za-z0-9]/g, '').slice(0, 10); this.app.save(); if (R.myCode) msg('Your name will be on the code from your next race.'); });
         const race = run => { if (!courseOpen(R, run.course)) { sfx.nope(); return msg(`That run is on ${courseOf(run.course).name}. ${courseNeed(courseOf(run.course))} first.`); } if (!isUnlocked(R, this.view)) { sfx.nope(); return msg('Pick a racer you have unlocked first.'); }
-          R.friends = [{ code: run.code, name: run.name, course: run.course, racer: run.racer, time: run.time }, ...(R.friends || []).filter(f => f.code !== run.code)].slice(0, 6); R.racer = this.view; this.app.save(); this.app.closeSheet(); this.close(); this.app.show('run'); this.app.run.start({ course: run.course, free: true, level: 10, ghost: run }); };
+          R.friends = [{ code: run.code, name: run.name, course: run.course, racer: run.racer, time: run.time, at: ((R.friends || []).find(f => f.code === run.code) || {}).at || Date.now() }, ...(R.friends || []).filter(f => f.code !== run.code)].slice(0, 24); R.racer = this.view; this.app.save(); this.app.closeSheet(); this.close(); this.app.show('run'); this.app.run.start({ course: run.course, free: true, level: 10, ghost: run }); };
         q('fr-url').addEventListener('change', () => { const v = q('fr-url').value.trim(); R.shareUrl = /^https:\/\//i.test(v) ? v : ''; this.app.save(); this.friend(); });
         if (q('fr-first')) q('fr-first').addEventListener('click', () => { sfx.tap(); this.app.closeSheet(); });
         this.app.pendingCode = '';

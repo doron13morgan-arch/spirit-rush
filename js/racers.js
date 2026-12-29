@@ -143,3 +143,40 @@ export function claimStarRewards(R, inv) {
     got.push(r.name); }
   return got;
 }
+
+// ---------- the leaderboard. Everything on it is a real finished run: yours, or a friend's from the race code they sent. ----------
+const WEEK = 7 * 864e5;
+export const weekKey = (d = new Date()) => { const t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()), day = (new Date(t).getUTCDay() + 6) % 7; return new Date(t - day * 864e5).toISOString().slice(0, 10); }; // weeks turn over on Monday 00:00 UTC
+export const weekEnds = (d = new Date()) => new Date(Date.parse(weekKey(d) + 'T00:00:00Z') + WEEK);
+export const weeklyCourse = (d = new Date()) => COURSES[Math.floor(Date.parse(weekKey(d) + 'T00:00:00Z') / WEEK) % COURSES.length].id;
+export const clock = t => { const h = Math.round(t * 100), m = Math.floor(h / 6000), s = Math.floor(h % 6000 / 100); return `${m}:${String(s).padStart(2, '0')}.${String(h % 100).padStart(2, '0')}`; };
+// Called once per finished full race. Keeps the five best runs on each course and this week's best on the weekly course.
+export function recordRun(R, course, secs, racer, now = new Date()) {
+  const t = +secs.toFixed(2); R.log = R.log || {}; R.log[course] = [...(R.log[course] || []), { t, r: racer, d: now.getTime() }].sort((a, b) => a.t - b.t).slice(0, 5);
+  const wk = weekKey(now); if (!R.weekly || R.weekly.week !== wk) R.weekly = { week: wk, course: weeklyCourse(now), best: 0, racer: null, last: R.weekly && R.weekly.best ? { week: R.weekly.week, course: R.weekly.course, best: R.weekly.best } : (R.weekly && R.weekly.last) || null };
+  if (course === R.weekly.course && (!R.weekly.best || t < R.weekly.best)) { R.weekly.best = t; R.weekly.racer = racer; }
+}
+// rows for one course: you and each friend's best recorded run, fastest first. Equal times (to the hundredth) share a rank: 1, 2, 2, 4.
+export function boardRows(R, course, weekOnly, now = new Date()) {
+  const wk = weekKey(now), rows = [], mine = weekOnly ? (R.weekly && R.weekly.week === wk && R.weekly.course === course ? R.weekly.best : 0) : ((R.log || {})[course] || [])[0] ? R.log[course][0].t : (R.best || {})[course] || 0;
+  if (mine) rows.push({ me: true, name: R.name || 'You', racer: weekOnly ? R.weekly.racer : ((R.log || {})[course] || [{}])[0].r || R.racer, time: mine });
+  const best = {}; for (const [i, f] of (R.friends || []).entries()) { if (f.course !== course || (weekOnly && !(f.at && weekKey(new Date(f.at)) === wk))) continue; const k = f.name.toLowerCase(); if (!best[k] || f.time < best[k].time) best[k] = { name: f.name, racer: f.racer, time: f.time, idx: i }; }
+  rows.push(...Object.values(best)); rows.sort((a, b) => Math.round(a.time * 100) - Math.round(b.time * 100) || (a.me ? -1 : 1));
+  rows.forEach((r, i) => { r.rank = i && Math.round(rows[i - 1].time * 100) === Math.round(r.time * 100) ? rows[i - 1].rank : i + 1; }); return rows;
+}
+
+// ---------- the Spirit Pass: a free reward track. It never expires and nothing on it can be bought. ----------
+export const PASS_STEP = 100;
+export const PASS = [{ crystals: 30 }, { seed: 2 }, { title: 'Gate Runner' }, { crystals: 40 }, { snack: 'bun' }, { title: 'Star Catcher' }, { crystals: 60 }, { seed: 3 }, { title: 'Slipstream' }, { crystals: 100, title: 'Peach Thief' },
+  { seed: 3 }, { crystals: 70 }, { title: 'Roof Hopper' }, { snack: 'bun' }, { crystals: 120, title: 'Storm Chaser' }, { seed: 4 }, { crystals: 90 }, { title: 'Bird Whisperer' }, { crystals: 150 }, { crystals: 300, title: 'Spirit Legend' }];
+export const passName = t => [t.crystals && `${t.crystals} crystals`, t.seed && `${t.seed} seeds`, t.snack && 'a Cloud Bun', t.title && `the title "${t.title}"`].filter(Boolean).join(' and ');
+export const passAt = R => { const xp = (R.pass || {}).xp || 0, tier = Math.min(PASS.length, Math.floor(xp / PASS_STEP)); return { xp, tier, into: tier >= PASS.length ? PASS_STEP : xp % PASS_STEP, next: PASS[tier] || null }; };
+// Adds XP and hands over every tier reached, once each. Returns the names of what was just earned.
+export function addPassXp(S, n) {
+  const R = S.race; R.pass = R.pass || { xp: 0, paid: 0 }; R.pass.xp += Math.max(0, Math.round(n)); const got = [];
+  while (R.pass.paid < Math.min(PASS.length, Math.floor(R.pass.xp / PASS_STEP))) { const t = PASS[R.pass.paid++];
+    if (t.crystals) S.inv.crystal += t.crystals; if (t.seed) S.inv.seed += t.seed; if (t.snack && S.meals) S.meals[t.snack] = (S.meals[t.snack] || 0) + 1;
+    if (t.title) { (R.titles = R.titles || {})[t.title] = 1; if (!R.title) R.title = t.title; } got.push(passName(t)); }
+  return got;
+}
+export const raceXp = (place, stars, flow) => 30 + ([30, 20, 10, 0][place] || 0) + Math.min(25, Math.floor((stars || 0) / 4)) + (flow >= 8 ? 10 : 0);
