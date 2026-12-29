@@ -1,0 +1,22 @@
+{
+ "name": "MKYŌ Spirit Rush",
+ "short_name": "Spirit Rush",
+ "start_url": "./index.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#F2E8D0",
+ "theme_color": "#F2E8D0",
+ "icons": [
+  {
+   "src": "assets/app-icon-180.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  },
+  {
+   "src": "assets/app-icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}
