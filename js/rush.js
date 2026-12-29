@@ -10,10 +10,11 @@
 // DRAWN IN CODE (no painted art yet): the terrain itself, water, the slide gate's frame and slats, the rooftop deck, the finish flag.
 // Not used: the Course pack's arches, gates, round ponds and front-view mushrooms: they are painted from the front or from above
 // and do not read correctly side-on.
-import { playLevel, roadAt, BUILT_LEVELS, starsOf, starText, courseOf, TRAILS, wear, claimSkins, SKINS, claimStarRewards, nextStarReward, totalStars, recordRun, addPassXp, raceXp, passAt, passName, PASS_STEP } from './racers.js';
+import { playLevel, roadAt, BUILT_LEVELS, starsOf, starText, courseOf, TRAILS, wear, claimSkins, SKINS, claimStarRewards, nextStarReward, totalStars, recordRun, addPassXp, raceXp, passAt, passName, PASS_STEP, bestOn, freeCourse, starsLeft, clock } from './racers.js';
 import { RUSH } from './config.js';
 import { SPLITS, encodeRun, ghostAt } from './friend.js';
 import { RACERS, DIFFICULTY, skill, lineup, claimUnlocks, drawRacerCell } from './racers.js';
+import { logEvent } from './log.js';
 import { RACE_ASSETS } from './raceassets.js';
 import { drawActor, drawFrame, drawLayer, drawCell, roundRect, art, ready, Particles, INK } from './art.js';
 import { sfx, buzz, startMusic, stopMusic } from './audio.js';
@@ -169,7 +170,8 @@ export class RivalRun {
     for (const id of ['run-home', 'run-home2', 'run-turn-back']) $(id).addEventListener('click', () => { sfx.tap(); this.app.goHome(); });
     $('run-share').addEventListener('click', () => { sfx.tap(); this.app.invite(); });
     $('run-code-copy').addEventListener('click', () => { sfx.tap(); const b = $('run-code-copy'), code = this.app.state.race.myCode; try { navigator.clipboard.writeText(code).then(() => { b.textContent = 'Copied ✓'; }, () => { b.textContent = 'Hold the code to copy'; }); } catch (e) { b.textContent = 'Hold the code to copy'; } });
-    $('run-again').addEventListener('click', () => { sfx.tap(); this.start(); });
+    $('run-again').addEventListener('click', () => { sfx.tap(); if (this.rematch) logEvent('rematch', { by: this.rematch.by }); if (this.rematch) this.start({ course: this.courseId, level: this.freeRun ? undefined : this.level, pick: this.opts.pick }); else this.start(this.opts && this.opts.pick ? { pick: this.opts.pick } : undefined); }); // a rematch keeps the same course; otherwise the next race moves on
+    $('run-res-road').addEventListener('click', e => { const b = e.target.closest('[data-replay]'); if (!b) return; sfx.tap(); logEvent('replay_level', { level: +b.dataset.replay }); this.start({ level: +b.dataset.replay, pick: this.opts && this.opts.pick }); });
     $('run-lobby-btn').addEventListener('click', () => { sfx.tap(); this.stop(); this.app.lobby.open(); });
     $('run-mirror').addEventListener('click', () => { sfx.tap(); const s = this.app.state.settings; s.raceMirror = !s.raceMirror; this.app.save(); $('screen-run').classList.toggle('is-mirrored', !!s.raceMirror); });
     $('run-turn-stay').addEventListener('click', () => { sfx.tap(); this.upright = true; this.app.state.settings.raceUpright = true; this.app.save(); this.turned(); }); // asked once, then remembered
@@ -184,7 +186,7 @@ export class RivalRun {
     const p = this.canvas.parentElement, w = p.clientWidth, h = p.clientHeight; if (!w || !h) return;
     this.dpr = Math.min(2, window.devicePixelRatio || 1); this.W = w; this.H = h; this.tall = w < h * 1.25;
     this.canvas.width = Math.round(w * this.dpr); this.canvas.height = Math.round(h * this.dpr);
-    this.k = Math.min(h / RUSH.viewH, w / (this.tall ? 820 : RUSH.minViewW)); // upright: the view is pulled back so the road ahead stays in sight
+    this.k = Math.min(h / RUSH.viewH, w / (this.tall ? 700 : RUSH.minViewW)); // upright: the view is pulled back so the road ahead stays in sight
     this.zoom = this.zoom || 1; this.kd = this.k * this.zoom;
     this.gy = h * RUSH.groundAt;
   }
@@ -210,7 +212,7 @@ export class RivalRun {
   start(opts) {
     opts = opts || {}; if (!opts.teach && !opts.ghost && !opts.auto && !this.app.state.race.taught) opts = { teach: true };
     if (!opts.practice) this.app.peachPractice = false; // nobody meets the full course before the opening lesson
-    this.startOpts = opts; $('run-result').hidden = true; $('run-paused').hidden = true; { const mo = $('res-moment'), rc = $('run-result').querySelector('.run-card'); if (mo) mo.hidden = true; if (rc) rc.hidden = false; }
+    this.startOpts = opts; this.logged = false; $('run-result').hidden = true; $('run-paused').hidden = true; { const mo = $('res-moment'), rc = $('run-result').querySelector('.run-card'); if (mo) mo.hidden = true; if (rc) rc.hidden = false; }
     if (this.needsTurn()) { this.waiting = true; this.running = false; $('run-turn').hidden = false; try { const el = document.documentElement; if (el.requestFullscreen) el.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); } catch (e) { /* not supported here */ } return; }
     $('run-turn').hidden = true; this.waiting = false; this.heldForTurn = false; this.begin(this.startOpts);
   }
@@ -221,14 +223,15 @@ export class RivalRun {
     this.rng = makeRng(9000 + (s.rivalry.wins + s.rivalry.losses) * 17);
     const full = !(opts.solo || opts.noItems || opts.auto || opts.teach);
     this.level = opts.teach ? 1 : opts.level || (full ? playLevel(s.race) || 10 : 10); this.fix = {}; this.raceId = Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
-    const ld = roadAt(this.level); this.courseId = opts.teach ? 'petal' : opts.course || (ld ? ld.course : s.race.course) || 'petal'; this.theme = courseOf(this.courseId);
+    const ld = roadAt(this.level); this.freeRun = full && !opts.level && !opts.course && !playLevel(s.race); this.courseId = opts.teach ? 'petal' : opts.course || (this.freeRun ? freeCourse(s.race) : ld ? ld.course : s.race.course) || 'petal'; this.theme = courseOf(this.courseId);
     this.course = buildCourse(opts.teach, this.courseId); this.lastPl = undefined; this.stretchSaid = false; this.shake = 0; this.callAt = -9; this.canvas.style.transform = '';
-    this.ghost = full && opts.ghost ? opts.ghost : null; this.splits = []; // a friend's recorded run, and the record of this one
+    this.ghost = full && opts.ghost ? opts.ghost : null; this.splits = []; { const own = (s.race.pbRun || {})[this.courseId]; if (!this.ghost && full && !opts.teach && own && own.splits && own.splits.length === SPLITS) this.ghost = { name: 'Your best', self: true, racer: own.racer, skin: own.skin, splits: own.splits, time: own.splits[SPLITS - 1] }; } // a friend's recorded run, and the record of this one
     wear(s.race); this.poolLevel = opts.free ? Math.min(10, (s.race.level || 0) + 1) : this.level; // an open race on a chosen course uses every power-up you have reached
     const tr = TRAILS.find(t => t.id === s.race.trail); this.trail = tr && tr.sheet && s.race.trails[tr.id] ? tr.sheet : null;
     if (ld && ld.hard) { const more = this.course.boxes.filter(b => !b.give).map(b => ({ x: b.x + 2.2 * H, y: b.y, give: null })); this.course.boxes.push(...more); this.course.boxes.sort((a, b) => a.x - b.x); } // harder levels: boxes come in pairs, so there is always something in your hand
     for (const b of this.course.boxes) b.taken = {}; for (const g of this.course.gems) g.taken = {}; for (const g of this.course.gusts) g.took = {};
     if (this.theme && this.theme.hd) for (const l of ['far', 'mid', 'near', 'ground']) art('hd_' + this.theme.hd + '_' + l); for (const n of ['hd_zip', 'hd_star', 'hd_wings', 'hd_topspeed']) art(n); // ask for the course's paintings up front
+    if (!opts.auto) logEvent('race_start', { course: this.courseId, level: this.level, racer: opts.pick || s.race.racer || s.char, teach: !!opts.teach, free: !!this.freeRun, replay: !!opts.level });
     this.course.zips = []; if (!opts.teach) { const c = this.course, near = [...c.hurdles.map(o => [o.x, o.hw || 30]), ...c.gates.map(o => [o.x, o.len / 2]), ...c.waters.map(o => [o.x, o.w / 2]), ...c.springs.map(o => [o.x, 24]), ...c.pads.map(o => [(o.x0 + o.x1) / 2, (o.x1 - o.x0) / 2]), ...c.boxes.map(o => [o.x, 30]), ...c.plats.map(o => [(o.x0 + o.x1) / 2, (o.x1 - o.x0) / 2])];
       const busy = x => near.some(([ox, hw]) => Math.abs(ox - x) < hw + 3.4 * H); for (let x = 46 * H; x < c.len - 34 * H; x += 62 * H) { let px = x; for (let n = 0; n < 10 && busy(px); n++) px += 3 * H; if (!busy(px)) c.zips.push({ x: px, took: {} }); } } // placed only on clear, flat road
     const ldef = full && !opts.free ? roadAt(playLevel(s.race)) : null; // the late levels set their own difficulty
@@ -249,7 +252,7 @@ export class RivalRun {
     this.layout(); this.camY = this.ground(0); this.hud();
     if (!this.running) { this.running = true; this.last = performance.now(); requestAnimationFrame(n => this.frame(n)); }
   }
-  stop() { this.running = false; this.waiting = false; this.heldForTurn = false; stopMusic(); }
+  stop() { if (this.running && !this.ended && this.me && this.opts && !this.opts.auto && this.count <= 0) logEvent('race_quit', { course: this.courseId, level: this.level, at: +Math.max(0, Math.min(1, (this.me.x / this.course.len) || 0)).toFixed(2) }); this.running = false; this.waiting = false; this.heldForTurn = false; stopMusic(); }
   pause(on) { if (this.ended || this.heldForTurn) return; this.paused = on; $('run-paused').hidden = !on; this.last = performance.now(); sfx.tap(); if (on) stopMusic(); else if (this.musicOn) startMusic(this.courseId); }
 
   // ---------- input ----------
@@ -266,6 +269,7 @@ export class RivalRun {
   releaseDive() { const m = this.me; if (!m) return; m.diveHeld = false; if (m.cloudT > 0) this.skip(m); else if (!m.ground && m.diving) m.diving = false; }
   // FLOW: every clean action in a row adds one. At 3, 5 and 8 the racer runs 2, 4 and 6 % faster. A trip or a hit resets it. The same rule for all four racers.
   flowUp(r) { r.flow++; r.st.flow = Math.max(r.st.flow || 0, r.flow); if (r.human) { sfx.flow(r.flow); if (r.flow === 3 || r.flow === 5) { this.say('FLOW ×' + r.flow, '#F0762B'); buzz(10); } else if (r.flow === 8) { this.say('TOP SPEED!', '#F3D34A'); buzz(18); } } }
+  evade(r) { r.st.evades = (r.st.evades || 0) + 1; r.meter = Math.min(100, r.meter + RUSH.meter.hit); this.flowUp(r); r.guard = Math.max(r.guard, 1); if (r.human) { this.say('DODGED!', '#D6A447'); sfx.ready(); buzz(15); this.fxp.burst(this.sx(r.x), this.sy(r.y + 26, r.x), '#FFF5DF', 10, 1.2); } } // reading an attack and beating it is rewarded like landing one
   flowTier(r) { return r.flow >= 8 ? 3 : r.flow >= 5 ? 2 : r.flow >= 3 ? 1 : 0; }
   rivalSay(kind) { const v = this.rival; if (!v || this.ended || this.t - this.quipAt < 2.5) return; const list = QUIPS[v.id][kind]; if (!list) return; this.quipAt = this.t; this.quip = { id: v.id, text: list[Math.floor(this.rng() * list.length)], until: this.t + 1.8 }; }
   rivalHit(r, from) { if (!this.rival || !from) return; if (from === this.rival && r === this.me) { this.rv.hitMe++; this.rivalSay('hit'); } else if (from === this.me && r === this.rival) { this.rv.hitThem++; this.rivalSay('hurt'); } }
@@ -336,8 +340,8 @@ export class RivalRun {
     if (id === 'thunder' && !target) { if (r.human) this.say(ahead ? 'RIVAL IS PROTECTED · HOLD IT' : 'WAIT FOR A RIVAL', '#FFF5DF'); return; } // never spent on nobody
     r.item = null; r.lastItem = id; r.st.used[id] = 1; if (r.human) { sfx.special(); buzz(12); }
     if (id === 'bell' && r.human && this.level === 2 && !this.fix.fired && !this.opts.auto) { this.fix.fired = true; this.fix.fireAt = this.t + 0.9; } // Level 2: the first shield is answered by one warned fireball from the course
-    if (id === 'thunder') { const tg = target; if (tg) { tg.warn = RUSH.warnSecs; tg.warnFrom = r; } }
-    else if (id === 'fireball') this.shots.push({ x: r.x + 30, y: 20, vx: RUSH.speed + RUSH.fireSpeed, t: 0, from: r });
+    if (id === 'thunder') { const tg = target; if (tg) { tg.warn = RUSH.warnSecs; tg.warnFrom = r; tg.warnId = this.t; } }
+    else if (id === 'fireball') this.shots.push({ x: r.x + 30, x0: r.x + ':' + this.t, y: 20, vx: RUSH.speed + RUSH.fireSpeed, t: 0, from: r });
     else if (id === 'bell') { r.shield = RUSH.bellSecs; this.ring(r, '#E9B949'); }
     else if (id === 'dash') { r.dash = RUSH.dashSecs + (r.skewer ? 1 : 0); r.skewer = false; r.slow = 0; }
     else if (id === 'fruit') { r.dash = 3; r.safe = Math.max(r.safe, 3); r.slow = 0; r.fruit = 3; } // a protected sprint: hits and trips bounce off for three seconds
@@ -368,7 +372,7 @@ export class RivalRun {
   move(r, dt) {
     const c = this.course, x0 = r.x;
     for (const k of ['stun', 'safe', 'dash', 'slow', 'ult', 'shield', 'slide', 'coyote', 'buffer', 'rolling', 'carry', 'wet', 'mood', 'cast', 'guard', 'float']) if (r[k] > 0) { r[k] = Math.max(0, r[k] - dt); if (k === 'rolling' && r[k] === 0 && r.human) { sfx.ready(); this.hud(); } }
-    if (r.warn > 0) { r.warn -= dt; if (r.warn <= 0) { this.spawn('lightning', r.x, r.y + 1.25 * H, 3.2); if (this.hit(r, 'zap', RUSH.stun.zap, true, r.warnFrom)) this.fxp.burst(this.sx(r.x), this.sy(r.y + 26, r.x), '#F3D34A', 12, 1.4); } }
+    if (r.warn > 0) { r.warn -= dt; if (r.warn <= 0) { this.spawn('lightning', r.x, r.y + 1.25 * H, 3.2); if (r.slide > 0 && r.ground && !(r.shield > 0 || r.bun) && r.stun <= 0) this.evade(r); else if (this.hit(r, 'zap', RUSH.stun.zap, true, r.warnFrom)) this.fxp.burst(this.sx(r.x), this.sy(r.y + 26, r.x), '#F3D34A', 12, 1.4); } }
     if (r.slide > 0 && r.slide < 0.12 && this.underGate(r, 10)) r.slide = 0.12; // stays low until clear
     if (r.buffer > 0) this.tryJump(r);
     r.landed += dt; if (!r.ground) r.airT += dt;
@@ -461,6 +465,9 @@ export class RivalRun {
     const ready = (o, key, dist, act) => { const d = o.x - r.x; if (d > view || d < -5 || r.seen.has(key)) return; const p = err(key); if (p && this.t - p.seenAt < p.react) return; if (d < dist * lead + (p ? p.off : 0)) { r.seen.add(key); if (!p || !p.miss) act(); } };
     const once = (key, p) => { if (!r.plan.has(key)) r.plan.set(key, perfect || chance(p)); return r.plan.get(key); }; // a choice made once and kept
     const hop = () => { this.tryJump(r); };
+    if (!perfect && r.stun <= 0 && !(r.shield > 0 || r.bun)) { const sees = Math.max(0, P.awareness - 0.25) * (1 - S.miss) * (r.human ? 1 : calm); // how often this racer reads an incoming attack in time
+      if (r.warn > 0 && r.warn < 0.3 && r.ground && r.slide <= 0 && once('zw' + r.warnId, sees)) this.dive(r);
+      const sh = this.shots.find(q => !q.gone && !q.big && q.from !== r && q.x < r.x && r.x - q.x < 1.15 * H + S.jitter * RUSH.speed); if (sh && r.ground && once('fw' + sh.x0, sees)) hop(); }
     if (!r.plat && r.ground && !(r.ult > 0 && r.ultKind === 'dreamTide')) {
       const lift = () => { if (!(r.float > 0)) hop(); }; // on a cloud there is nothing to jump
       for (const h of c.hurdles) ready(h, 'h' + h.x, h.hw + 78, lift);
@@ -540,6 +547,7 @@ export class RivalRun {
     for (const s of this.shots) {
       if (s.gone) continue; s.t += dt; s.x += s.vx * dt; s.y = s.big ? 34 : Math.abs(Math.sin(s.t * 9)) * 44 + 8;
       if (s.big) for (const t of this.traps) if (!t.gone && Math.abs(t.x - s.x) < 30) t.gone = true; // the great fireball clears traps as it rolls
+      for (const o of this.racers) if (o !== s.from && !o.done && !s.big && s.x > o.x + 26 && !(s.passed || (s.passed = new Set())).has(o)) { s.passed.add(o); if (!o.ground && o.y > 30 && this.open(o) && !(o.shield > 0 || o.bun)) this.evade(o); } // it went under a racer who jumped it
       for (const o of this.racers) if (o !== s.from && !o.done && Math.abs(o.x - s.x) < (s.big ? 34 : 22) && Math.abs(o.y + 26 - s.y) < (s.big ? 70 : 44)) {
         if (!s.big && !this.open(o) && !(o.shield > 0 || o.bun)) continue;
         if (s.big) { if (s.struck.has(o)) continue; s.struck.add(o); } else s.gone = true;
@@ -587,7 +595,7 @@ export class RivalRun {
         if (firstFinish && lvl === 10) { R.skins = R.skins || {}; for (const id of Object.keys(RACERS)) { const sk = (SKINS[id] || []).find(x => x.wins); if (sk) (R.skins[id] = R.skins[id] || {})[sk.id] = 1; } }
         if (me.done && this.splits.length === SPLITS - 1) { const code = encodeRun({ course: this.courseId, racer: me.id, skin: (R.skin || {})[me.id], name: R.name || 'Friend', splits: [...this.splits, +me.done.toFixed(2)] }); if (code) R.myCode = code; this.myCode = code; }
         if (won) { R.winsBy = R.winsBy || {}; R.winsBy[me.id] = (R.winsBy[me.id] || 0) + 1; } this.newSkins = claimSkins(R);
-        const cid = this.courseId; if (me.done) recordRun(R, cid, me.done, me.id);
+        const cid = this.courseId; this.pb = me.done ? { prev: bestOn(R, cid), t: +me.done.toFixed(2) } : null; if (me.done) recordRun(R, cid, me.done, me.id); if (me.done && this.splits.length === SPLITS - 1 && (!this.pb.prev || this.pb.t < this.pb.prev)) (R.pbRun = R.pbRun || {})[cid] = { racer: me.id, skin: (R.skin || {})[me.id], splits: [...this.splits, +me.done.toFixed(2)] }; // your fastest run on this course, kept to race against
         if (me.done && (!R.best[cid] || me.done < R.best[cid])) { newBest = !!R.best[cid]; R.best[cid] = +me.done.toFixed(1); }
         if (won) { s.rivalry.wins++; this.app.tut.emit('DUEL_WON'); if (!s.rivalry.art) s.rivalry.art = true; } else s.rivalry.losses++;
         s.rivalry.rushTaught = true; this.unlocks = claimUnlocks(R);
@@ -605,7 +613,10 @@ export class RivalRun {
     else if (!teach && won) note = newBest ? 'A new personal best.' : !me.roof ? 'You have not tried the roof yet.' : '';
     if (!this.memoed && !test) { this.memoed = true; R.memory = R.memory || {}; if (!won && first.done && me.done) R.memory.last = { id: first.id, by: +(me.done - first.done).toFixed(2), roof: !!first.roof && !me.roof }; else R.memory.last = null; this.app.save(); }
     if (this.rival && !teach && me.done) { const v = this.rival, d = v.done ? v.done - me.done : 0, beat = order.indexOf(me) < order.indexOf(v); let rn = v.done ? (beat ? `You beat your rival ${v.name} by ${Math.abs(d).toFixed(2)} s.` : `Your rival ${v.name} beat you by ${Math.abs(d).toFixed(2)} s.`) : `You finished ahead of your rival ${v.name}.`; if (this.rv.passes) rn += ` You passed ${v.name} ${this.rv.passes === 1 ? 'once' : this.rv.passes + ' times'}.`; rn += ` ${v.name}: “${QUIPS[v.id][beat ? 'lose' : 'win']}”`; if (first === v) note = note.replace(/^.*? beat you by [\d.]+ s\.\s?/, ''); note = rn + ' ' + note; }
-    if (this.ghost && me.done) { const d = me.done - this.ghost.time; note = (d < 0 ? `You beat ${this.ghost.name}'s recorded run by ${(-d).toFixed(2)} s. ` : `${this.ghost.name}'s recorded run beat you by ${d.toFixed(2)} s. `) + note; }
+    if (this.ghost && !this.ghost.self && me.done) { const d = me.done - this.ghost.time; note = (d < 0 ? `You beat ${this.ghost.name}'s recorded run by ${(-d).toFixed(2)} s. ` : `${this.ghost.name}'s recorded run beat you by ${d.toFixed(2)} s. `) + note; }
+    if (!this.logged && !this.opts.auto && me.done) { this.logged = true; logEvent('race_end', { course: this.courseId, level: this.level, place: place + 1, secs: +me.done.toFixed(2), pb: !!(this.pb && this.pb.prev && this.pb.t < this.pb.prev), trips: me.st.trips || 0, knocked: me.st.knocked || 0, dealt: me.st.hits || 0, blocks: me.st.blocks || 0, evades: me.st.evades || 0, items: Object.values(me.st.used || {}).reduce((q, v) => q + v, 0), flow: me.st.flow || 0, stars: me.st.stars || 0, teach }); }
+    this.rematch = null; if (this.rival && !teach && me.done && this.rival.done && order.indexOf(me) > order.indexOf(this.rival) && me.done - this.rival.done < 1) this.rematch = { name: this.rival.name, by: +(me.done - this.rival.done).toFixed(2) };
+    if (this.pb && !teach && !test) { const cn = courseOf(this.courseId).name; note = note.replace(/\s*A new personal best\.?/i, ''); if (this.pb.prev && this.pb.t < this.pb.prev) note = `New best on ${cn}: ${clock(this.pb.t)}, ${(this.pb.prev - this.pb.t).toFixed(2)} s faster. ` + note; else if (!this.pb.prev) note = `First time on ${cn}: ${clock(this.pb.t)}. ` + note; else note = `${cn}: ${clock(this.pb.t)}. Your best is ${clock(this.pb.prev)}. ` + note; }
     $('run-share').hidden = teach || !this.myCode; $('run-code').hidden = teach || !this.myCode; if (this.myCode) { $('run-code-t').textContent = this.myCode; $('run-code-copy').textContent = 'Copy'; }
     if (this.newSkins && this.newSkins.length) note = `New skin: ${this.newSkins.join(', ')}. ` + note;
     if (me.bunBlocked) note = `Your bun blocked ${me.bunBlocked === 'The course' ? 'a fireball' : me.bunBlocked + "'s hit"}. ` + note;
@@ -616,13 +627,14 @@ export class RivalRun {
     const awardLvl = teach ? 1 : lvl, aDef = roadAt(awardLvl), now_ = R.stars[awardLvl] || {}, held = S.held || now_;
     const awards = aDef && awardLvl <= BUILT_LEVELS ? [['f', 'Finished the race', 'Reach the gate'], ['g', aDef.did || aDef.goal, aDef.goal], ['w', 'Finished first', 'Finish first on a replay']].map(([k, done, todo]) => `<li class="${now_[k] ? 'is-on' : ''}"><i class="aw-star" aria-hidden="true">${now_[k] ? '★' : '☆'}</i><span>${now_[k] ? done : todo}</span><em>${now_[k] ? (held[k] ? 'Kept' : 'New') : 'Not yet'}</em></li>`).join('') : '';
     const haveN = aDef ? starsOf(R, awardLvl) : 0, openMsg = S.firstFinish && nextN ? ` • Level ${nextN} open` : '';
-    const ahead = nextN ? `Next: Level ${nextN} · ${courseOf(nextDef.course).name} · earn ${nextDef.reward}` : 'All ten levels done. Every course and power-up is open.';
+    const nc = nextN ? null : freeCourse(R), nb = nc ? bestOn(R, nc) : 0, left = nextN ? null : starsLeft(R);
+    const ahead = nextN ? `Next: Level ${nextN} · ${courseOf(nextDef.course).name} · earn ${nextDef.reward}` : `Next: ${courseOf(nc).name} · ${nb ? 'beat your best ' + clock(nb) : 'set your first time'}` + (left ? `</b><button class="res-replay" data-replay="${left.n}">${left.miss.length} star${left.miss.length === 1 ? '' : 's'} left on Level ${left.n} · Replay</button><b>` : '');
     $('run-res-line').textContent = teach ? road : note;
     const nx = nextStarReward(R), starLine = (S.starGot && S.starGot.length ? `<li class="aw-got">${totalStars(R)} stars • You earned ${S.starGot.join(' and ')}!</li>` : '') + (nx ? `<li class="aw-next">${nx.need} more star${nx.need === 1 ? '' : 's'} for ${nx.name}</li>` : '');
     $('run-res-awards').innerHTML = awards ? `<li class="aw-head"><b>${haveN}/3 stars${openMsg}</b></li>` + awards + starLine : ''; $('run-res-awards').hidden = !awards;
     const pa = passAt(R), passLine = S.xp ? `<span class="res-pass">+${S.xp} Pass XP · Tier ${pa.tier}${pa.next ? ` · ${PASS_STEP - pa.into} XP to ${passName(pa.next)}` : ' · pass complete'}${S.passGot && S.passGot.length ? `<b>Pass reward: ${S.passGot.join(', ')}!</b>` : ''}</span>` : '';
     $('run-res-road').innerHTML = passLine + (teach ? (S.gotSeed ? '<span>+1 Cloud Wheat seed • Grow wheat for a shield bun.</span>' : '') : `${road ? `<span>${road}</span>` : ''}<b>${ahead}</b>`);
-    $('run-result').classList.toggle('is-teach', teach); $('run-again').textContent = teach || (S.firstFinish && nextN) ? 'Next Race' : nextN ? 'Retry' : 'Race Again'; $('run-home2').textContent = teach && S.gotSeed ? 'Plant wheat' : 'Garden';
+    $('run-result').classList.toggle('is-teach', teach); $('run-again').textContent = teach || (S.firstFinish && nextN) ? 'Next Race' : this.rematch ? `Rematch ${this.rematch.name} · lost by ${this.rematch.by.toFixed(2)} s` : nextN ? 'Retry' : 'Next Race'; if (this.rematch && (teach || (S.firstFinish && nextN))) this.rematch = null; $('run-home2').textContent = teach && S.gotSeed ? 'Plant wheat' : 'Garden';
     this.resPlace = place; this.resWon = won;
     $('run-res-title').textContent = teach ? `${nth[place]} place • Island restored` : won ? 'You win!' : nth[place] + ' place';
     if (teach) { this.caption(''); this.setCue(null); }
@@ -647,8 +659,8 @@ export class RivalRun {
     put('run-item-verb', m.item ? POWERS[m.item].verb : ''); { const fam = m.item ? POWERS[m.item].fam : ''; if (it.dataset.fam !== fam) it.dataset.fam = fam; }
     const chip = m.bun ? 'Bun · blocks 1 hit' : m.skewer ? 'Skewer · longer Dash' : this.snack === 'jam' && this.t - this.goAt < 6 ? 'Jam · 33% Spirit' : ''; $('run-bun').hidden = !chip; if (chip) put('run-bun', chip);
     const tip = false; $('run-tip').hidden = !tip; if (tip) { $('run-tip').textContent = POWERS[m.item].verb + ' · ' + POWERS[m.item].tip; $('run-tip').dataset.fam = POWERS[m.item].fam; }
-    const fire = this.shots.find(q => !q.gone && q.from !== m && q.x < m.x && m.x - q.x < 5 * H), zap = m.warn > 0, canBlock = m.item === 'bell' || m.shield > 0 || m.bun, wtxt = this.ended ? '' : fire ? (m.shield > 0 || m.bun ? 'Fireball behind · your shield has it' : 'Fireball behind · JUMP' + (m.item === 'bell' ? ' or BLOCK' : '')) : zap ? (m.shield > 0 || m.bun ? 'Lightning · your shield has it' : m.item === 'bell' ? 'Lightning · BLOCK now' : 'Lightning incoming') : '';
-    $('run-warn').hidden = !wtxt; if (wtxt) put('run-warn', wtxt); if (!this.opts.teach) { $('run-jump').classList.toggle('is-cue', !!fire && !(m.shield > 0 || m.bun)); if (this.level !== 2) it.classList.toggle('is-cue', (!!fire || zap) && m.item === 'bell'); } if (this.level === 2 && !this.opts.teach) it.classList.toggle('is-cue', m.item === 'bell' && !this.fix.fired);
+    const fire = this.shots.find(q => !q.gone && q.from !== m && q.x < m.x && m.x - q.x < 5 * H), zap = m.warn > 0, canBlock = m.item === 'bell' || m.shield > 0 || m.bun, wtxt = this.ended ? '' : fire ? (m.shield > 0 || m.bun ? 'Fireball behind · your shield has it' : 'Fireball behind · JUMP' + (m.item === 'bell' ? ' or BLOCK' : '')) : zap ? (m.shield > 0 || m.bun ? 'Lightning · your shield has it' : m.item === 'bell' ? 'Lightning · SLIDE or BLOCK' : 'Lightning · SLIDE') : '';
+    $('run-warn').hidden = !wtxt; if (wtxt) put('run-warn', wtxt); if (!this.opts.teach) { $('run-jump').classList.toggle('is-cue', !!fire && !(m.shield > 0 || m.bun)); $('run-dive').classList.toggle('is-cue', zap && !fire && !(m.shield > 0 || m.bun)); if (this.level !== 2) it.classList.toggle('is-cue', (!!fire || zap) && m.item === 'bell'); } if (this.level === 2 && !this.opts.teach) it.classList.toggle('is-cue', m.item === 'bell' && !this.fix.fired);
 
     { const fill = Math.round(m.meter) + '%'; if (this.fillWas !== fill) { this.fillWas = fill; ru.style.setProperty('--fill', fill); } } ru.disabled = m.meter < 100 || this.ended; ru.classList.toggle('is-ready', m.meter >= 100);
   }
@@ -692,9 +704,9 @@ export class RivalRun {
     const lw = 1040 * this.k, strip = (name, base, speed, alpha) => { const off = ((cam * speed) % lw + lw) % lw; for (let cx = lw / 2 - off; cx - lw / 2 < W; cx += lw) drawLayer(ctx, name, cx, base, lw, alpha); };
     const hd = this.theme.hd, hdOn = hd && ready(art('hd_' + hd + '_far')) && ready(art('hd_' + hd + '_mid')) && ready(art('hd_' + hd + '_near')), hdGround = hdOn && ready(art('hd_' + hd + '_ground'));
     if (hdOn) { // the HD paintings: three strips at 4 / 13 / 28 % speed, each tile as wide as its own painting needs
-      const wide = (name, base, width, speed, alpha) => { const w = width * this.k, off = ((cam * speed) % w + w) % w; for (let cx = w / 2 - off; cx - w / 2 < W; cx += w) drawLayer(ctx, name, cx, base, w + 1, alpha); };
-      wide('hd_' + hd + '_far', gy - 96 * this.k, 2100, 0.04, 0.9); wide('hd_' + hd + '_mid', gy + 4 * this.k, 1900, 0.13, 0.95);
-      ctx.fillStyle = this.theme.wash.replace(/[\d.]+\)$/, '.3)'); ctx.fillRect(0, 0, W, Hh); wide('hd_' + hd + '_near', gy + 10 * this.k, 1500, 0.28, 0.9);
+      const sk = this.tall ? this.k * 1.55 : this.k, wide = (name, base, width, speed, alpha) => { const w = width * sk, off = ((cam * speed) % w + w) % w; for (let cx = w / 2 - off; cx - w / 2 < W; cx += w) drawLayer(ctx, name, cx, base, w + 1, alpha); };
+      wide('hd_' + hd + '_far', gy - 96 * sk, 2100, 0.04, 0.9); wide('hd_' + hd + '_mid', gy + 4 * sk, 1900, 0.13, 0.95);
+      ctx.fillStyle = this.theme.wash.replace(/[\d.]+\)$/, '.3)'); ctx.fillRect(0, 0, W, Hh); wide('hd_' + hd + '_near', gy + 10 * sk, 1500, 0.28, 0.9);
       const haze = ctx.createLinearGradient(0, gy - 150 * this.k, 0, gy); haze.addColorStop(0, this.theme.wash.replace(/[\d.]+\)$/, '0)')); haze.addColorStop(1, this.theme.wash.replace(/[\d.]+\)$/, '.42)')); ctx.fillStyle = haze; ctx.fillRect(0, gy - 150 * this.k, W, 150 * this.k); // a soft haze over the lane so racers, stars and obstacles stand out
     } else {
       const L = this.theme.layers; strip(L[0], gy - 124 * this.k, 0.05, 0.75); strip(L[1], gy - 40 * this.k, 0.15, 0.8); strip(L[2], gy + 32 * this.k, 0.3, 0.85);
@@ -711,7 +723,7 @@ export class RivalRun {
     ctx.beginPath(); ctx.moveTo(top[0][0], Hh + 4); for (const [px, py] of top) ctx.lineTo(px, py); ctx.lineTo(top[top.length - 1][0], Hh + 4); ctx.closePath();
     const soil = ctx.createLinearGradient(0, gy - 40, 0, Hh); soil.addColorStop(0, '#C9A678'); soil.addColorStop(1, '#A9855C'); ctx.fillStyle = hdGround ? this.theme.soil : soil; ctx.fill();
     if (hdGround) { // the painted track: the tile is cut into thin slices so its grass lip follows every hill
-      const gim = art('hd_' + hd + '_ground'), TW = 450, gh = TW * gim.naturalHeight / gim.naturalWidth, lip = this.theme.lip / gim.naturalHeight * gh, sl = 7, pxw = gim.naturalWidth / TW;
+      const gim = art('hd_' + hd + '_ground'), TW = Math.max(450, (Hh - gy) / k * gim.naturalWidth / gim.naturalHeight * 1.12), gh = TW * gim.naturalHeight / gim.naturalWidth, lip = this.theme.lip / gim.naturalHeight * gh, sl = 7, pxw = gim.naturalWidth / TW;
       for (let x = Math.floor(x0 / sl) * sl; x <= x1 + sl; x += sl) { const u = ((x % TW) + TW) % TW, a = this.sx(x), b = this.sx(x + sl); ctx.drawImage(gim, Math.min(gim.naturalWidth - sl * pxw, u * pxw), 0, sl * pxw, gim.naturalHeight, a, this.sy(lip, x + sl / 2), b - a + 0.7, gh * k); }
     } else {
     ctx.fillStyle = 'rgba(88,60,36,.18)'; for (let i = Math.floor(x0 / 64); i < x1 / 64; i++) { const hx = i * 64 + ((i * 37) % 41), d = 26 + ((i * 53) % 70); const px = this.sx(hx), py = this.sy(-d, hx); if (py < Hh) { ctx.beginPath(); ctx.ellipse(px, py, (5 + i % 4) * k, (3 + i % 3) * k, 0, 0, Math.PI * 2); ctx.fill(); } }
@@ -747,7 +759,7 @@ export class RivalRun {
       for (let i = 0; i < 3; i++) { const ox = px + (i - 1) * 19 * k; for (const [w, col] of [[7 * k, '#38251D'], [3.6 * k, i === ph ? '#FFF5DF' : '#F3D34A']]) { ctx.lineWidth = w; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(ox - 6 * k, py - 7 * k); ctx.lineTo(ox + 5 * k, py); ctx.lineTo(ox - 6 * k, py + 7 * k); ctx.stroke(); } } ctx.restore(); }
     if (this.ghost && !this.ended && this.count <= 0) { const gx = ghostAt(this.ghost, this.t - this.goAt) * c.len; if (vis(gx)) { const px = this.sx(gx), py = this.sy(0, gx); // a friend's recorded run: see-through, labelled, never in the way
       drawRacerCell(ctx, art, ready, this.ghost.racer, 'run', Math.floor(now / 80) % 8, px, py, ah, 0.5, this.ghost.skin);
-      const tag = `${this.ghost.name} · recorded`; ctx.font = `800 ${12 * k + 4}px Nunito, Arial, sans-serif`; ctx.textAlign = 'center'; const tw = ctx.measureText(tag).width + 14; ctx.fillStyle = 'rgba(255,246,229,.9)'; roundRect(ctx, px - tw / 2, py - ah * 1.32 - 18, tw, 22, 11); ctx.fill(); ctx.fillStyle = INK; ctx.textBaseline = 'middle'; ctx.fillText(tag, px, py - ah * 1.32 - 6); } }
+      const tag = this.ghost.self ? `Your best · ${clock(this.ghost.time)}` : `${this.ghost.name} · recorded`; ctx.font = `800 ${12 * k + 4}px Nunito, Arial, sans-serif`; ctx.textAlign = 'center'; const tw = ctx.measureText(tag).width + 14; ctx.fillStyle = 'rgba(255,246,229,.9)'; roundRect(ctx, px - tw / 2, py - ah * 1.32 - 18, tw, 22, 11); ctx.fill(); ctx.fillStyle = INK; ctx.textBaseline = 'middle'; ctx.fillText(tag, px, py - ah * 1.32 - 6); } }
     for (const r of [...this.racers].sort((a, b) => a.human - b.human)) {
       if (!vis(r.x) || (this.ended && now - this.endAt > 300)) continue; const x = this.sx(r.x), fy = this.sy(r.y, r.x), a = r.actor, sliding = r.slide > 0 && r.ground;
       const lean = r.ground && !r.plat ? -Math.atan(this.slope(r.x)) * 0.8 : 0; // feet follow the slope
@@ -817,7 +829,7 @@ export class RivalRun {
     if (!S || !S.xp || this.opts.teach || this.opts.practice) { box.hidden = true; card.hidden = false; return; }
     const place = this.resPlace || 0, nth = ['1st', '2nd', '3rd', '4th'], st = (R.stars || {})[S.lvl] || {}, got = [st.f, st.g, st.w].filter(Boolean).length, rows = [...$('run-res-awards').querySelectorAll('li')].slice(1, 4).map(li => li.textContent.replace(/NEW|KEPT|NOT YET/gi, '').replace(/[★☆]/g, '').trim());
     const pa = passAt(R), tiered = S.passGot && S.passGot.length, from = tiered ? 0 : Math.max(0, pa.into - S.xp), steps = [
-      () => `<div class="mo-ribbon" style="background-position:${place * 33.333}% 0">${place + 1}</div><h2>${this.resWon ? 'You win!' : nth[place] + ' place'}</h2><p>${$('run-res-line').textContent}</p>`,
+      () => `<div class="mo-ribbon" style="background-position:${place * 33.333}% 0">${place + 1}</div><h2>${this.resWon ? 'You win!' : nth[place] + ' place'}</h2>${this.pb && this.pb.prev && this.pb.t < this.pb.prev ? `<p class="mo-got">New best · ${clock(this.pb.t)}</p>` : ''}<p>${$('run-res-line').textContent}</p>`,
       S.lvl ? () => `<h2>Level ${S.lvl}</h2><div class="mo-stars">${[0, 1, 2].map(() => '<i>★</i>').join('')}</div><ul class="mo-rows">${rows.map((t, i) => `<li class="${[st.f, st.g, st.w][i] ? '' : 'is-off'}"><span>${t}</span><span>${[st.f, st.g, st.w][i] ? '★' : '☆'}</span></li>`).join('')}</ul>` : null,
       () => `<h2>+${S.xp} Pass XP</h2><p>Spirit Pass · Tier ${pa.tier}${pa.next ? ` · ${PASS_STEP - pa.into} XP to ${passName(pa.next)}` : ' · complete'}</p><div class="mo-bar"><i style="width:${from}%"></i></div>${tiered ? `<p class="mo-got">New: ${S.passGot.join(', ')}</p>` : ''}`,
     ].filter(Boolean);

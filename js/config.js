@@ -140,7 +140,7 @@ export const RUSH = {
   // course pieces
   lenH: 480, teachLenH: 122, stairY: 1.0 * RH, gateGap: 0.62 * RH, gateTop: 3.6 * RH, platY: 1.7 * RH, boxY: 1.85 * RH, boxLowY: 0.55 * RH, upperBy: 1.08, wetBy: 0.85, wetSecs: 0.45,
   // items and knocks: hits cost 0.35–0.55 s and keep 60% of your speed; nothing stacks past 1.5x
-  dashBy: 1.3, dashSecs: 1.8, ultBy: 1.45, ultSecs: 2.2, ultMax: 1, ultNearH: 2.6, gustSecs: 0.9, fireChase: 1.3, speedCap: 1.5, slowBy: 0.75, mochiSecs: 0.65, bellSecs: 5, fireSpeed: 4.2 * RH, warnSecs: 0.6, rollSecs: 0, safeSecs: 1.5, graceSecs: 12,
+  dashBy: 1.3, dashSecs: 1.8, ultBy: 1.45, ultSecs: 2.2, ultMax: 1, ultNearH: 2.6, gustSecs: 0.9, fireChase: 1.3, speedCap: 1.5, slowBy: 0.75, mochiSecs: 0.65, bellSecs: 5, fireSpeed: 4.2 * RH, warnSecs: 0.75, rollSecs: 0, safeSecs: 1.5, graceSecs: 12,
   noAttackSecs: 8, quietEndH: 24, skipWindow: 0.25, skipJump: 5.5 * RH, skipCarry: 1.1, floatSecs: 3, lookH: 13.2, attackGuard: 2.5, hitKeeps: 0.6,
   stun: { trip: 0.4, zap: 0.45, burn: 0.45, boom: 0.45 }, meter: { clear: 5, box: 8, hit: 10, pass: 5, land: 5, star: 1, starGold: 3 },
   // computer racers: see js/racers.js (personalities and the three difficulties)

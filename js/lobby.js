@@ -1,5 +1,6 @@
 // SPIRIT RUSH — before and after the race: the lobby, the Spirit Collection and the unlock scroll.
 import { playLevel, roadAt, BUILT_LEVELS, courseOf, courseOpen, courseNeed, TRAILS, SKINS, wear, skinOwned, totalStars } from './racers.js';
+import { logEvent } from './log.js';
 import { POWERS } from './rush.js';
 import { decodeRun } from './friend.js';
 import { RECIPES } from './config.js';
@@ -81,7 +82,7 @@ export class RaceLobby {
     this.app.sheet({ title: `${name}'s skins`, body: `<p>You have ${s.inv.crystal} Spirit Crystals. Pick another racer in the lobby to see theirs.</p><div class="rows">${rows}</div><p><small>These are colour looks made from the painted racers. Outfits need new art.</small></p>`, actions: [{ label: 'Trails', keep: true, run: () => this.trails() }, { label: 'Close' }],
       onOpen: root => root.querySelectorAll('[data-skin]').forEach(b => b.addEventListener('click', () => { const k = SKINS[id].find(x => x.id === b.dataset.skin);
         if (!skinOwned(R, id, k.id)) { if (!k.cost || s.inv.crystal < k.cost) { sfx.nope(); return; }
-          return this.app.sheet({ title: `${name} · ${k.name}`, body: `<p>Buy this skin for ${k.cost} Spirit Crystals? You have ${s.inv.crystal}. It is a look only.</p>`, actions: [{ label: `Buy for ${k.cost}`, primary: true, keep: true, run: () => { s.inv.crystal -= k.cost; (R.skins[id] = R.skins[id] || {})[k.id] = 1; R.skin[id] = k.id; this.app.save(); sfx.coin && sfx.coin(); this.open(this.view); this.skins(); } }, { label: 'Not now', keep: true, run: () => this.skins() }] }); }
+          return this.app.sheet({ title: `${name} · ${k.name}`, body: `<p>Buy this skin for ${k.cost} Spirit Crystals? You have ${s.inv.crystal}. It is a look only.</p>`, actions: [{ label: `Buy for ${k.cost}`, primary: true, keep: true, run: () => { logEvent('buy', { kind: 'skin', id: id + ':' + k.id, cost: k.cost }); s.inv.crystal -= k.cost; (R.skins[id] = R.skins[id] || {})[k.id] = 1; R.skin[id] = k.id; this.app.save(); sfx.coin && sfx.coin(); this.open(this.view); this.skins(); } }, { label: 'Not now', keep: true, run: () => this.skins() }] }); }
         R.skin[id] = k.id; this.app.save(); sfx.tap(); this.open(this.view); this.skins(); })) });
   }
   // trails: the first looks. Bought with crystals or earned on the road; they never change speed.

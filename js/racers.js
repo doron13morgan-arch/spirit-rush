@@ -152,7 +152,7 @@ export const weeklyCourse = (d = new Date()) => COURSES[Math.floor(Date.parse(we
 export const clock = t => { const h = Math.round(t * 100), m = Math.floor(h / 6000), s = Math.floor(h % 6000 / 100); return `${m}:${String(s).padStart(2, '0')}.${String(h % 100).padStart(2, '0')}`; };
 // Called once per finished full race. Keeps the five best runs on each course and this week's best on the weekly course.
 export function recordRun(R, course, secs, racer, now = new Date()) {
-  const t = +secs.toFixed(2); R.log = R.log || {}; R.log[course] = [...(R.log[course] || []), { t, r: racer, d: now.getTime() }].sort((a, b) => a.t - b.t).slice(0, 5);
+  const t = +secs.toFixed(2); (R.seen = R.seen || {})[course] = now.getTime(); R.log = R.log || {}; R.log[course] = [...(R.log[course] || []), { t, r: racer, d: now.getTime() }].sort((a, b) => a.t - b.t).slice(0, 5);
   const wk = weekKey(now); if (!R.weekly || R.weekly.week !== wk) R.weekly = { week: wk, course: weeklyCourse(now), best: 0, racer: null, last: R.weekly && R.weekly.best ? { week: R.weekly.week, course: R.weekly.course, best: R.weekly.best } : (R.weekly && R.weekly.last) || null };
   if (course === R.weekly.course && (!R.weekly.best || t < R.weekly.best)) { R.weekly.best = t; R.weekly.racer = racer; }
 }
@@ -180,3 +180,10 @@ export function addPassXp(S, n) {
   return got;
 }
 export const raceXp = (place, stars, flow) => 30 + ([30, 20, 10, 0][place] || 0) + Math.min(25, Math.floor((stars || 0) / 4)) + (flow >= 8 ? 10 : 0);
+
+// ---------- after the last level: something new to chase every race ----------
+export const bestOn = (R, course) => { const l = (R.log || {})[course]; return l && l.length ? l[0].t : 0; };
+// the open course you raced longest ago (never-raced first), so Next Race keeps moving round all five
+export const freeCourse = R => { const open = COURSES.filter(c => courseOpen(R, c.id)); if (!open.length) return 'petal'; const seen = R.seen || {}; return open.slice().sort((a, b) => (seen[a.id] || 0) - (seen[b.id] || 0))[0].id; };
+// the first finished level that still has a star to earn
+export const starsLeft = R => { for (const l of ROAD) { if (l.soon || l.n > BUILT_LEVELS || (R.level || 0) < l.n) continue; const st = (R.stars || {})[l.n] || {}, miss = [!st.g && l.goal, !st.w && 'Finish first'].filter(Boolean); if (miss.length) return { n: l.n, miss }; } return null; };

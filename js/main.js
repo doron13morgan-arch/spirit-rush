@@ -1,6 +1,7 @@
 // MKYŌ: Rival Grounds — app shell: screens, menus, saving.
 import { inviteText } from './friend.js';
-import { playLevel, roadAt, ROAD, BUILT_LEVELS, starsOf, starText, nextStarReward, totalStars, COURSES, courseOf, RACERS, weekKey, weekEnds, weeklyCourse, clock, boardRows, PASS, PASS_STEP, passAt, passName, addPassXp } from './racers.js';
+import { playLevel, roadAt, ROAD, BUILT_LEVELS, starsOf, starText, nextStarReward, totalStars, COURSES, courseOf, RACERS, weekKey, weekEnds, weeklyCourse, clock, boardRows, PASS, PASS_STEP, passAt, passName, addPassXp, bestOn, freeCourse } from './racers.js';
+import { logEvent, playLog, clearLog, logSummary } from './log.js';
 import { decodeRun } from './friend.js';
 import { CHARACTERS, LEVELS, DUEL, RIVALRY, KITS, TILE_ORDER, fiveKinds, DUEL_ENABLED, TILES, CROPS, DECOR, COMPANIONS, RECIPES, QUESTS, STREAK, DAILY } from './config.js';
 import { makeRng } from './board.js';
@@ -48,7 +49,7 @@ const app = {
 
   show(name) {
     if (this.screen !== name && this.notify) this.notify.clear(); // waiting notices are stale on a new screen
-    this.screen = name;
+    if (this.screen !== name) logEvent('screen', { name }); this.screen = name;
     for (const s of SCREENS) $('screen-' + s).hidden = s !== name;
     if (name !== 'home' && this.tourEnd) this.tourEnd(true);
     if (name === 'home') { this.puzzle.stop(); this.home.start(); this.rollDay(); this.refreshHud(); if ((this.state.race.level || 0) >= 1 && !(this.state.race.steps || {}).tour) setTimeout(() => { if (this.screen === 'home' && $('sheet').hidden && $('pager').hidden) this.tourStart(); }, 900); if (this.state.gift && (this.tut.t.completed || this.tut.t.skipped) && !this.storyDue()) this.openGift(); } else this.home.stop();
@@ -75,7 +76,7 @@ const app = {
     $('hud-coins').textContent = s.coins; $('hud-essence').textContent = s.essence;
     $('hud-seeds').textContent = s.inv.seed; $('hud-crystals').textContent = s.inv.crystal;
     this.renderGuide(); { const ch = $('home-chain'); if (ch) ch.innerHTML = this.chainHtml(); }
-    { const lv = playLevel(s.race), d = lv ? roadAt(lv) : null; $('home-race-t').textContent = d ? `Race • Level ${lv}` : 'Race'; const nx = nextStarReward(s.race); $('home-race-s').textContent = (d ? `Earn ${d.reward}` : 'Crystals and a seed every race') + (nx && (s.race.level || 0) >= 1 ? ` · ${nx.need}★ to ${nx.name}` : ''); }
+    { const lv = playLevel(s.race), d = lv ? roadAt(lv) : null; const fc = d ? null : freeCourse(s.race), fb = fc ? bestOn(s.race, fc) : 0; $('home-race-t').textContent = d ? `Race • Level ${lv}` : (s.race.level || 0) >= BUILT_LEVELS ? `Race • ${courseOf(fc).name}` : 'Race'; const nx = nextStarReward(s.race); $('home-race-s').textContent = (d ? `Earn ${d.reward}` : fb ? `Beat your best ${clock(fb)}` : 'Set your first time') + (nx && (s.race.level || 0) >= 1 ? ` · ${nx.need}★ to ${nx.name}` : ''); }
     const ripe = s.plots.some(p => this.home.ripe(p)), growing = s.plots.some(p => p);
     $('home-tip').textContent = ripe ? 'Ready to harvest' : growing ? 'Growing, even while you are away' : 'Tap a plot to plant';
     const done = QUESTS.filter(q => s.daily[q.id] >= q.need).length;
@@ -498,6 +499,14 @@ const app = {
     });
   },
 
+  // The tester's play log: what it holds, and three plain choices. Nothing leaves the device unless the player shares it.
+  openPlayLog() {
+    const m = logSummary(), text = () => JSON.stringify({ game: 'MKYŌ Spirit Rush', build: BUILD, exported: new Date().toISOString(), summary: logSummary(), events: playLog() });
+    this.sheet({ title: 'Play log', body: `<p>This is a record of races and screens on this device, for testing. It holds no name, contact or location. Nothing is sent anywhere unless you share it.</p><div class="rows"><div class="row"><span><strong>${m.finished} races finished</strong><small>${m.started} started · ${m.quit} left early · ${m.wins} won · ${m.bests} new bests</small></span></div><div class="row"><span><strong>${m.days} day${m.days === 1 ? '' : 's'} played</strong><small>${m.sessions} visits · ${m.rematches} rematches · ${m.replays} level replays · ${m.buys} purchases</small></span></div></div><p id="pl-msg" aria-live="polite"></p>`,
+      actions: [{ label: 'Copy the log', primary: true, keep: true, run: () => { const done = ok => { const el = document.getElementById('pl-msg'); if (el) el.textContent = ok ? 'Copied. Paste it into a message or email.' : 'Copying is blocked here. Use Save as a file.'; }; try { navigator.clipboard.writeText(text()).then(() => done(true), () => done(false)); } catch (e) { done(false); } } },
+        { label: 'Save as a file', keep: true, run: () => { try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text()], { type: 'application/json' })); a.download = 'mkyo-play-log.json'; document.body.appendChild(a); a.click(); a.remove(); } catch (e) { const el = document.getElementById('pl-msg'); if (el) el.textContent = 'Saving is blocked here. Use Copy the log.'; } } },
+        { label: 'Clear the log', keep: true, run: () => { clearLog(); this.openPlayLog(); } }, { label: 'Close' }] });
+  },
   openSettings() {
     const st = this.state.settings;
     const toggle = (key, label, hint) => `<button class="row ${st[key] ? 'is-on' : ''}" data-set="${key}" role="switch" aria-checked="${!!st[key]}"><span><strong>${label}</strong><small>${hint}</small></span><em>${st[key] ? 'On' : 'Off'}</em></button>`;
@@ -509,8 +518,9 @@ const app = {
         <button class="row" data-act="guide"><span><strong>How to play</strong><small>The six things this game has</small></span><em>Open</em></button>
         <button class="row" data-act="story"><span><strong>The story</strong><small>How the Spirit World got broken</small></span><em>Open</em></button>
         <button class="row" data-act="switch"><span><strong>Switch character</strong><small>Keeps your island and progress</small></span><em>${CHARACTERS[this.state.char].name}</em></button>
+        <button class="row" data-act="playlog"><span><strong>Play log</strong><small>Kept on this device only. Share it if you are helping test.</small></span><em>Open</em></button>
         <button class="row" data-act="erase"><span><strong>Erase save</strong><small>Start over from the title screen</small></span><em>Asks first</em></button></div>
-        <h3>About this build</h3><p>Build 0.59. Music and sound are temporary, made in the browser. ${(window.__artFails || []).length ? 'Art that failed to load on this device: ' + window.__artFails.join(', ') + '.' : 'All art asked for so far has loaded on this device.'} Characters, tiles, crops, scenery, effects and the Yin-Yang artwork are MKYŌ's own art. The race uses MKYŌ's Rush and Course sheets; the earlier battle paintings are kept but unused; the attack and standoff clips were animated from those paintings with Higgsfield as 480p drafts. Companions, decorations and all sounds are temporary stand-ins made in code. Music, online play and purchases are not in this build. Progress is saved in this browser only.</p>`,
+        <h3>About this build</h3><p>Build 0.63. Music and sound are temporary, made in the browser. ${(window.__artFails || []).length ? 'Art that failed to load on this device: ' + window.__artFails.join(', ') + '.' : 'All art asked for so far has loaded on this device.'} Characters, tiles, crops, scenery, effects and the Yin-Yang artwork are MKYŌ's own art. The race uses MKYŌ's Rush and Course sheets; the earlier battle paintings are kept but unused; the attack and standoff clips were animated from those paintings with Higgsfield as 480p drafts. Companions, decorations and all sounds are temporary stand-ins made in code. Music, online play and purchases are not in this build. Progress is saved in this browser only.</p>`,
       actions: [{ label: 'Close' }],
       onOpen: root => {
         root.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => { st[b.dataset.set] = !st[b.dataset.set]; this.applySettings(); this.save(); sfx.tap(); this.openSettings(); }));
@@ -519,6 +529,7 @@ const app = {
         root.querySelector('[data-act="wordtut"]').addEventListener('click', () => { sfx.tap(); this.startWords({ tutorial: true }); });
         root.querySelector('[data-act="guide"]').addEventListener('click', () => { sfx.tap(); this.closeSheet(); this.openGuide(); });
         root.querySelector('[data-act="story"]').addEventListener('click', () => { sfx.tap(); this.closeSheet(); this.openStory(); });
+        root.querySelector('[data-act="playlog"]').addEventListener('click', () => { sfx.tap(); this.openPlayLog(); });
         root.querySelector('[data-act="switch"]').addEventListener('click', () => { sfx.tap(); this.closeSheet(); this.show('select'); });
         root.querySelector('[data-act="erase"]').addEventListener('click', () => this.sheet({
           title: 'Erase everything?', body: '<p>Your island, levels, coins and companions will be gone. This cannot be undone.</p>',
@@ -529,8 +540,9 @@ const app = {
   },
 };
 
+const BUILD = '0.63';
 function boot(restored) {
-  app.state = loadSave(restored);
+  app.state = loadSave(restored); logEvent('session', { build: BUILD, w: innerWidth, h: innerHeight, dpr: +(devicePixelRatio || 1).toFixed(1), level: (app.state.race || {}).level || 0, standalone: !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) });
   for (const id in CHARACTERS) { const im = new Image(); im.src = CHARACTERS[id].img; app.img[id] = im; const at = new Image(), load = () => { if (!at.src) at.src = 'assets/' + id + '-atlas.webp'; }; app.atlas[id] = at; if (app.state.char === id) load(); else setTimeout(load, 2500); } // your own spirit's sheet first; the other one (about 1 MB) follows once the title is up
   window.addEventListener('error', e => { if (!app.toldError && app.notify && e && e.message && !/ResizeObserver/.test(e.message)) { app.toldError = true; console.warn('[game] ' + e.message); app.notify.push({ type: 'warning', title: 'Something went wrong', description: 'If the game looks stuck, reload the page. Your progress is saved.', duration: 4000 }); } });
   if (document.fonts) for (const f of ['600 16px Fredoka', '700 16px Fredoka', '700 16px Nunito', '900 16px Nunito', '400 16px Bangers']) document.fonts.load(f); // canvas text needs the faces loaded before it draws them
@@ -538,7 +550,7 @@ function boot(restored) {
   if (saveTrouble) app.notify.push({ type: 'warning', title: 'Not saved', description: 'This browser is not storing progress.', duration: 2000 });
   app.applySettings();
   $('hud-seed-pill').prepend(tileIcon('seed', 18)); $('hud-crystal-pill').prepend(tileIcon('crystal', 18));
-  $('tt-start').textContent = app.state.char ? 'Continue' : 'Play'; $('op-ver').textContent = 'Build 0.59';
+  $('tt-start').textContent = app.state.char ? 'Continue' : 'Play'; $('op-ver').textContent = 'Build 0.63';
 
   document.addEventListener('pointerdown', unlockAudio, { passive: true });
   $('tt-start').addEventListener('click', () => { sfx.tap(); if (app.state.char && app.state.race.taught) { app.show('home'); app.nextStory(); } else { app.peachReset(); app.show('select'); } });
