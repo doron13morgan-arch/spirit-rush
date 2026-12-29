@@ -617,13 +617,15 @@ body.big{font-size:18px}
   <div class="guide" id="guide" hidden></div>
   <div class="play-card">
     <button class="btn btn--go home-race" id="home-race"><span id="home-race-t">Race</span><small id="home-race-s"></small></button>
-    <button class="chain-btn" id="home-chain" aria-label="How mini games, seeds, crops and snacks feed the race"></button><button class="how" id="home-how" hidden><b>Garden</b> snacks boost your race · <b>Match</b> pays seeds · <b>Words</b> pay crystals<i>How it works ›</i></button><div class="play-alt"><span><small id="hc-sub">Level 1 · Home Island</small><b id="hc-name">First Sprout</b></span><span class="play-btns"><button class="btn" id="home-road">Road</button><button class="btn" id="home-board">Leaderboard</button><button class="btn" id="nav-play">Mini games · win seeds</button></span><button class="btn invite" id="home-invite">Send to a friend</button></div>
+    <button class="chain-btn" id="home-chain" aria-label="How mini games, seeds, crops and snacks feed the race"></button><button class="how" id="home-how" hidden><b>Garden</b> snacks boost your race · <b>Match</b> pays seeds · <b>Words</b> pay crystals<i>How it works ›</i></button><div class="play-alt"><span><small id="hc-sub">Level 1 · Home Island</small><b id="hc-name">First Sprout</b></span><span class="play-btns"><button class="btn" id="nav-play">Mini games · win seeds</button></span><button class="btn invite" id="home-invite">Send to a friend</button></div>
   </div>
   <nav class="nav" aria-label="Main">
     <button id="nav-home" class="is-here"><i class="ni" style="background-image:url(assets/kn_garden.webp)"></i>Garden</button>
+    <button id="home-road"><i class="ni" style="background-image:url(assets/kn_map.webp)"></i>Path</button>
+    <button id="home-board"><i class="ni" style="background-image:url(assets/kn_race.webp)"></i>Rank</button>
     <button id="nav-explore"><i class="ni" style="background-image:url(assets/kn_shrine.webp)"></i>Games</button>
     <button id="hud-today"><i class="ni" style="background-image:url(assets/kn_rewards.webp)"></i><span id="today-label">Today</span></button>
-    <button id="nav-battle" class="nav-race" aria-label="Spirit Rush race"><i class="ni" style="background-image:url(assets/kn_race.webp)"></i>Race<span class="duel-pips" id="duel-pips" hidden><i></i><i></i><i></i></span><small id="duel-sub" hidden></small></button>
+    <button id="nav-battle" class="nav-race" aria-label="Spirit Rush race" hidden><i class="ni" style="background-image:url(assets/kn_race.webp)"></i>Race<span class="duel-pips" id="duel-pips" hidden><i></i><i></i><i></i></span><small id="duel-sub" hidden></small></button>
     <button id="nav-collection"><i class="ni" style="background-image:url(assets/kn_pantry.webp)"></i>Stash</button>
   </nav>
 </section>
@@ -905,7 +907,7 @@ body.contrast{--bg:#D0D1D8;--dim:#3d3d45;--soft:#E9E9EF}
     <div class="ru-text"><h2 id="ru-name"></h2><p class="rl-el" id="ru-elem"></p><p id="ru-ult"></p><div class="run-row"><button class="btn btn--go" id="ru-race">Race Now</button><button class="btn" id="ru-view">View Character</button></div></div>
     <i class="ru-rod"></i></div></div>
   <div class="run-over" id="run-paused" hidden><div class="run-card"><h2>Paused</h2><button class="btn btn--go" id="run-resume">Resume</button><button class="btn" id="run-assist">Cloud Skip assist: off</button><button class="btn" id="run-mirror">Swap sides (left-handed)</button><button class="btn" id="run-home">Return home</button></div></div>
-  <div class="run-over" id="run-result" hidden><div class="run-card"><div class="res-a"><h2 id="run-res-title">You win!</h2><p id="run-res-line"></p><ul id="run-res-awards" hidden></ul><p id="run-res-road"></p><ol id="run-res-list"></ol><p id="run-res-reward"></p><p id="run-code" hidden><small>Your race code</small><code id="run-code-t"></code><button class="btn" id="run-code-copy">Copy</button></p></div><div class="res-b"><div id="run-res-stats"></div><div id="run-res-unlock" hidden></div><div class="run-row"><button class="btn btn--go" id="run-again">Race Again</button><button class="btn" id="run-share" hidden>Send to a friend</button><button class="btn" id="run-lobby-btn">Change Racer</button><button class="btn" id="run-home2">Return Home</button></div></div></div></div>
+  <div class="run-over" id="run-result" hidden><div class="res-moment" id="res-moment" hidden></div><div class="run-card"><div class="res-a"><h2 id="run-res-title">You win!</h2><p id="run-res-line"></p><ul id="run-res-awards" hidden></ul><p id="run-res-road"></p><ol id="run-res-list"></ol><p id="run-res-reward"></p><p id="run-code" hidden><small>Your race code</small><code id="run-code-t"></code><button class="btn" id="run-code-copy">Copy</button></p></div><div class="res-b"><div class="run-row"><button class="btn btn--go" id="run-again">Race Again</button><button class="btn" id="run-share" hidden>Send to a friend</button><button class="btn" id="run-lobby-btn">Change Racer</button><button class="btn" id="run-home2">Return Home</button></div><details class="res-more"><summary>Race details</summary><div id="run-res-stats"></div><div id="run-res-unlock" hidden></div></details></div></div></div>
 </section>
 <section class="screen" id="screen-words" hidden>
   <div class="wg-top"><button class="wg-round" id="wg-back" aria-label="Pause or leave">‹</button><h2>Word Garden</h2><small id="wg-level">Easy</small></div>
@@ -1122,6 +1124,48 @@ body .play-alt .btn{max-width:none!important;width:100%!important;margin:0!impor
 .pass-bar i{height:100%;min-width:14px;border-radius:999px;background:url(assets/hd_barfill.webp) left center/auto 100% no-repeat}
 .pass-next b{width:30px;height:30px;background:url(assets/hd_badge.webp) center/contain no-repeat;color:var(--ink-primary)}
 .pass .pass-at{padding-left:26px}
+
+/* build 0.59: one path, one big button, results in moments, one button style */
+.nav #home-road::before,.nav #home-board::before{display:none}
+.btn{box-shadow:0 5px 0 #1E130E;transition:transform .06s,box-shadow .06s,background .15s}
+.btn:active{transform:translateY(4px)!important;box-shadow:0 1px 0 #1E130E}
+.btn--go{box-shadow:0 5px 0 color-mix(in srgb,var(--accent) 60%,#000)}.btn--go:active{box-shadow:0 1px 0 color-mix(in srgb,var(--accent) 60%,#000)}
+.btn:not(.btn--go){background:#FFF8E8;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink),0 4px 0 rgba(56,37,29,.4)}.btn:not(.btn--go):active{box-shadow:inset 0 0 0 2px var(--ink),0 1px 0 rgba(56,37,29,.4)}
+#screen-home .home-race{min-height:66px;font-size:24px}
+.path-top{margin:0 0 6px;text-align:center;font:700 14px/1.3 var(--font-body);color:var(--ink-body)}.path-top b{color:var(--ink-primary)}
+.path-bar{height:16px;margin:0 auto 12px;max-width:320px;background:url(assets/hd_barframe.webp) center/100% 100% no-repeat;padding:3px 6px}.path-bar i{display:block;height:100%;min-width:12px;border-radius:999px;background:url(assets/hd_barfill.webp) left center/auto 100% no-repeat}
+.path{list-style:none;margin:0;padding:6px 0 18px;display:flex;flex-direction:column;align-items:center;gap:20px;overflow:hidden}
+.path-head{align-self:stretch;min-height:74px;border-radius:16px;background:#EBDCC0 center 62%/190% auto no-repeat;display:flex;flex-direction:column;justify-content:flex-end;padding:8px 12px;position:relative;overflow:hidden;border:2px solid rgba(56,37,29,.35)}
+.path-head::before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 20%,rgba(40,24,16,.72))}.path-head b,.path-head small{position:relative;color:#FFF8E8}.path-head b{font:700 20px/1.1 var(--font-display)}.path-head small{font:700 12px/1.2 var(--font-body);opacity:.92}
+.path-stop{position:relative;left:var(--dx);display:flex;flex-direction:column;align-items:center;gap:2px}
+.path-stop button{position:relative;width:68px;height:62px;border-radius:50%;background:#DDD3C2;color:#8C7F70;box-shadow:0 7px 0 #B5AA98;font:700 24px/1 var(--font-display);transition:transform .06s,box-shadow .06s}
+.path-stop button:active{transform:translateY(5px);box-shadow:0 2px 0 #B5AA98}
+.path-stop.pst-done button{background:#F6CB45;color:#6B4A12;box-shadow:0 7px 0 #B8862B}.path-stop.pst-done button:active{box-shadow:0 2px 0 #B8862B}
+.path-stop.pst-next button{background:var(--accent);color:#fff;box-shadow:0 7px 0 color-mix(in srgb,var(--accent) 60%,#000),0 0 0 6px rgba(255,255,255,.9),0 0 0 9px var(--accent);animation:path-pulse 1.4s ease-in-out infinite}
+.path-stop.pst-sel button{outline:3px solid var(--ink-primary);outline-offset:9px}
+@keyframes path-pulse{50%{transform:translateY(-4px)}}body[data-calm] .path-stop.pst-next button{animation:none}
+.path-stop span{margin-top:8px;font:700 15px/1 var(--font-body);color:#B8862B;letter-spacing:1px;min-height:15px}.path-stop small{font:700 12px/1.2 var(--font-body);color:var(--ink-body);max-width:150px;text-align:center}
+.path-me{position:absolute;left:50%;top:-46px;width:48px;height:48px;margin-left:-24px;background-size:400% 400%;background-repeat:no-repeat;pointer-events:none}
+.path-card{position:sticky;bottom:0;margin-top:4px;padding:10px 12px;border-radius:16px;background:#FFF8E8;border:2.5px solid var(--ink-primary);box-shadow:0 -8px 16px rgba(255,246,229,.95);display:grid;gap:6px}
+.path-card h4{margin:0;font:700 18px/1.15 var(--font-display);color:var(--ink-primary)}#sheet .path-card p{margin:0;font:600 13px/1.35 var(--font-body)!important;color:var(--ink-body)}.path-card .btn{min-height:50px;padding:0 14px}
+.res-moment{width:min(420px,92%);padding:20px 20px 16px;border-radius:22px;background:#FFF8E8;border:3px solid var(--ink-primary);box-shadow:0 10px 0 rgba(30,19,14,.35);text-align:center;display:grid;gap:10px;justify-items:center;animation:mo-in .28s cubic-bezier(.2,.9,.3,1.3)}
+@keyframes mo-in{from{transform:scale(.86);opacity:0}}body[data-calm] .res-moment{animation:none}
+.res-moment h2{margin:0;font:700 30px/1.1 var(--font-display);color:var(--ink-primary)}.res-moment p{margin:0;font:700 15px/1.35 var(--font-body);color:var(--ink-body)}.res-moment .btn{min-height:54px;font-size:20px}
+.mo-ribbon{width:110px;height:110px;background:url(assets/hd_ribbons.webp) 0 0/400% 100% no-repeat;display:grid;place-items:start center;padding-top:22px;font:700 34px/1 var(--font-display);color:var(--ink-primary)}
+.mo-stars{display:flex;gap:10px;font-size:54px;line-height:1;color:#D9CDB8}.mo-stars i{font-style:normal;transform:scale(.4);opacity:.5;transition:transform .35s cubic-bezier(.2,.9,.3,1.6),opacity .2s,color .2s}.mo-stars i.is-on{color:#F0B429;transform:scale(1);opacity:1;text-shadow:0 3px 0 #B8862B}
+.mo-rows{list-style:none;margin:0;padding:0;display:grid;gap:4px;width:100%}.mo-rows li{display:flex;justify-content:space-between;gap:8px;padding:6px 12px;border-radius:10px;background:#F1E4C8;font:700 14px/1.2 var(--font-body);color:var(--ink-primary)}.mo-rows li.is-off{opacity:.55}
+.mo-bar{width:100%;height:24px;background:url(assets/hd_barframe.webp) center/100% 100% no-repeat;padding:4px 8px}.mo-bar i{display:block;height:100%;width:0;min-width:14px;border-radius:999px;background:url(assets/hd_barfill.webp) left center/auto 100% no-repeat;transition:width .9s cubic-bezier(.3,.8,.3,1)}
+.mo-got{padding:8px 14px;border-radius:12px;background:#2F6B57;color:#fff!important}
+.res-more{width:100%}.res-more summary{list-style:none;cursor:pointer;text-align:center;font:800 13px/1 var(--font-body);color:var(--ink-body);padding:8px;text-decoration:underline}.res-more summary::-webkit-details-marker{display:none}
+#run-result .run-row .btn--go{flex:1 1 100%;min-height:54px;font-size:20px}
+@media (orientation:landscape) and (max-height:520px){.res-moment{padding:12px 18px 12px;gap:6px}.res-moment h2{font-size:24px}.mo-ribbon{width:80px;height:80px;padding-top:15px;font-size:26px}.mo-stars{font-size:42px}.res-moment .btn{min-height:46px}}
+.nav button[hidden],#res-moment[hidden],#run-result .run-card[hidden]{display:none!important}
+.path-stop small em{display:block;font-style:normal;font-weight:600;color:var(--ink-secondary)}
+#run-result.is-teach .res-more{display:none}
+.res-more[open]{display:grid;gap:8px}
+body .nav button{min-width:0;padding-left:2px;padding-right:2px}
+@media (orientation:landscape) and (max-height:520px){.pg{max-width:620px}.pg-paper{overflow:auto;-webkit-overflow-scrolling:touch;min-height:0}.pg-art{max-height:34vh}}
+@media (orientation:landscape){#run-result .res-b .run-row{position:static;margin-top:0;padding-top:0}#run-result .run-card{align-items:start}}
 </style>
 <script type="module" src="js/main.js"></script>
 </body>

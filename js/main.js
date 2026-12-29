@@ -245,7 +245,7 @@ const app = {
     { ...g(52, 266, 70, 70), text: 'The Race Gate. Every race starts here.' }, { ...g(195, 375, 190, 76), text: 'Plots. Plant a seed. It grows while you race.' },
     { ...g(92, 296, 76, 70), text: 'House. Change racer and try their powers.' }, { ...g(195, 296, 76, 70), text: 'Shrine. Match tiles to win seeds.' },
     { ...g(298, 296, 76, 70), text: lvl >= 3 ? 'Kitchen. Bake snacks that help you race.' : 'Kitchen. Opens when you finish Level 3.' }, { ...g(152, 256, 100, 100), text: 'The Spirit Tree. Finish levels to grow it back.' },
-    { el: 'home-race', text: 'Race. Always your next level.' }, { el: 'home-road', text: 'Road. Every level and its reward.' }, { el: 'home-board', text: 'Leaderboard. Beat your friends\' times.' }, { el: 'nav-explore', text: 'Games. Mini-games pay seeds and crystals.' }, { el: 'nav-collection', text: 'Stash. Everything you own.' }, { el: 'hud-help', text: 'Need me again? Tap the question mark.' }]; },
+    { el: 'home-race', text: 'Race. Always your next level.' }, { el: 'home-road', text: 'Path. Every level and its reward.' }, { el: 'home-board', text: 'Rank. Beat your friends\' times.' }, { el: 'nav-explore', text: 'Games. Mini-games pay seeds and crystals.' }, { el: 'nav-collection', text: 'Stash. Everything you own.' }, { el: 'hud-help', text: 'Need me again? Tap the question mark.' }]; },
   tourStart() { if (this.screen !== 'home') return; this.tourAt = -1; $('tour').hidden = false; $('guide').classList.add('is-toured'); this.tourStep(1); },
   tourEnd(quiet) { if ($('tour').hidden) return; $('tour').hidden = true; stopSprite(document.querySelector('.tour-face')); $('guide').classList.remove('is-toured'); (this.state.race.steps = this.state.race.steps || {}).tour = 1; if (!quiet) this.save(); },
   tourStep(d) {
@@ -398,12 +398,25 @@ const app = {
 
 
   // the numbered road: where you are and what the next finishes open
+  // The path: every level as a stop on one winding trail. Gold = finished, pulsing = next, grey = not yet.
   openRoad() {
-    const R = this.state.race, at = playLevel(R);
-    const missing = l => { const st = (R.stars || {})[l.n] || {}; return [!st.g && l.goal, !st.w && 'Finish first'].filter(Boolean).join(' · '); };
-    const rows = ROAD.map(l => { const done = (R.level || 0) >= l.n, miss = done ? missing(l) : ''; return `<li class="${l.n === at ? 'is-next' : ''} ${l.soon ? 'is-soon' : ''}"><b>${l.n}</b><span>${l.reward}<small>${done ? (miss ? 'Stars left: ' + miss : 'All three stars') : l.opens + ' · extra star: ' + l.goal}</small></span><em>${l.soon ? '' : starText(starsOf(R, l.n))}${done && miss ? `<button class="road-replay" data-replay="${l.n}">Replay</button>` : ''}</em></li>`; }).join('');
-    const nx = nextStarReward(R), head = `<p class="road-stars"><b>${totalStars(R)} of ${BUILT_LEVELS * 3} stars</b>${nx ? ` · ${nx.need} more for ${nx.name}` : ' · every star reward earned'}</p>`;
-    this.sheet({ title: 'The road', body: `${head}<ol class="road">${rows}</ol>`, onOpen: root => root.querySelectorAll('[data-replay]').forEach(b => b.addEventListener('click', () => { sfx.tap(); this.closeSheet(); this.run.stop(); this.show('run'); this.lobby.close(); this.run.start({ level: +b.dataset.replay, pick: this.state.race.racer || this.state.char }); })), actions: [{ label: at ? `Race • Level ${at}` : 'Race', primary: true, run: () => this.startRivalry() }, { label: 'Close' }] });
+    const R = this.state.race, at = playLevel(R), lv = R.level || 0, me = R.racer || this.state.char, face = RACERS[me] && RACERS[me].anim.face;
+    const missing = l => { const st = (R.stars || {})[l.n] || {}; return [!st.g && l.goal, !st.w && 'Finish first'].filter(Boolean); };
+    let last = null, k = 0;
+    const stops = ROAD.map(l => { const done = lv >= l.n, next = l.n === at, c = l.course && courseOf(l.course); let head = '';
+      const dx = Math.round(Math.sin(k++ * 1.1) * 26);
+      return head + `<li class="path-stop ${done ? 'pst-done' : next ? 'pst-next' : 'pst-locked'}" style="--dx:${dx}%"><button data-stop="${l.n}" aria-label="Level ${l.n}${done ? ', finished' : next ? ', next' : ', locked'}">${next && face ? `<i class="path-me" style="background-image:url(assets/r_${me}_${face[0]}.webp)"></i>` : ''}${l.soon ? '…' : l.n}</button><span>${done ? starText(starsOf(R, l.n)) : ''}</span><small>${l.reward}${c ? `<em>${c.name}</em>` : ''}</small></li>`; }).join('');
+    const nx = nextStarReward(R), total = totalStars(R), all = BUILT_LEVELS * 3;
+    const card = n => { const l = ROAD.find(x => x.n === n) || ROAD[0], done = lv >= l.n, next = l.n === at, miss = done ? missing(l) : [];
+      const line = l.soon ? 'Coming in a later update.' : done ? (miss.length ? 'Stars left: ' + miss.join(' · ') : 'All three stars earned.') : next ? `${l.opens}. Extra star: ${l.goal}.` : `Finish Level ${l.n - 1} to open this.`;
+      const btn = l.soon ? '' : done ? (miss.length ? `<button class="btn btn--go" data-go="${l.n}">Replay Level ${l.n}</button>` : '') : next ? `<button class="btn btn--go" data-go="0">Race • Level ${l.n}</button>` : '';
+      return `<h4>Level ${l.n} · ${l.reward}</h4><p>${line}</p>${btn}`; };
+    this.sheet({ title: 'The path', body: `<p class="path-top"><b>${total} of ${all} stars</b>${nx ? ` · ${nx.need} more for ${nx.name}` : ' · every star reward earned'}</p><div class="path-bar"><i style="width:${Math.round(total / all * 100)}%"></i></div><ol class="path">${stops}</ol><div class="path-card" id="path-card">${card(at || lv || 1)}</div>`,
+      onOpen: root => { const box = root.querySelector('#path-card'), pick = n => { box.innerHTML = card(n); root.querySelectorAll('.path-stop').forEach(li => li.classList.toggle('pst-sel', +li.querySelector('button').dataset.stop === n)); };
+        root.querySelectorAll('[data-stop]').forEach(b => b.addEventListener('click', () => { sfx.tap(); pick(+b.dataset.stop); }));
+        box.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; sfx.tap(); this.closeSheet(); if (+b.dataset.go) { this.run.stop(); this.show('run'); this.lobby.close(); this.run.start({ level: +b.dataset.go, pick: this.state.race.racer || this.state.char }); } else this.startRivalry(); });
+        const cur = root.querySelector('.path-stop.pst-next') || root.querySelector('.path-stop'); if (cur) cur.scrollIntoView({ block: 'center' }); },
+      actions: [{ label: 'Close' }] });
   },
   // Getting started: one step at a time, in plain words, with one button that takes you there. It reads the save, so it can never get stuck.
   guideSteps() {
@@ -497,7 +510,7 @@ const app = {
         <button class="row" data-act="story"><span><strong>The story</strong><small>How the Spirit World got broken</small></span><em>Open</em></button>
         <button class="row" data-act="switch"><span><strong>Switch character</strong><small>Keeps your island and progress</small></span><em>${CHARACTERS[this.state.char].name}</em></button>
         <button class="row" data-act="erase"><span><strong>Erase save</strong><small>Start over from the title screen</small></span><em>Asks first</em></button></div>
-        <h3>About this build</h3><p>Build 0.58. Music and sound are temporary, made in the browser. ${(window.__artFails || []).length ? 'Art that failed to load on this device: ' + window.__artFails.join(', ') + '.' : 'All art asked for so far has loaded on this device.'} Characters, tiles, crops, scenery, effects and the Yin-Yang artwork are MKYŌ's own art. The race uses MKYŌ's Rush and Course sheets; the earlier battle paintings are kept but unused; the attack and standoff clips were animated from those paintings with Higgsfield as 480p drafts. Companions, decorations and all sounds are temporary stand-ins made in code. Music, online play and purchases are not in this build. Progress is saved in this browser only.</p>`,
+        <h3>About this build</h3><p>Build 0.59. Music and sound are temporary, made in the browser. ${(window.__artFails || []).length ? 'Art that failed to load on this device: ' + window.__artFails.join(', ') + '.' : 'All art asked for so far has loaded on this device.'} Characters, tiles, crops, scenery, effects and the Yin-Yang artwork are MKYŌ's own art. The race uses MKYŌ's Rush and Course sheets; the earlier battle paintings are kept but unused; the attack and standoff clips were animated from those paintings with Higgsfield as 480p drafts. Companions, decorations and all sounds are temporary stand-ins made in code. Music, online play and purchases are not in this build. Progress is saved in this browser only.</p>`,
       actions: [{ label: 'Close' }],
       onOpen: root => {
         root.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => { st[b.dataset.set] = !st[b.dataset.set]; this.applySettings(); this.save(); sfx.tap(); this.openSettings(); }));
@@ -525,7 +538,7 @@ function boot(restored) {
   if (saveTrouble) app.notify.push({ type: 'warning', title: 'Not saved', description: 'This browser is not storing progress.', duration: 2000 });
   app.applySettings();
   $('hud-seed-pill').prepend(tileIcon('seed', 18)); $('hud-crystal-pill').prepend(tileIcon('crystal', 18));
-  $('tt-start').textContent = app.state.char ? 'Continue' : 'Play'; $('op-ver').textContent = 'Build 0.58';
+  $('tt-start').textContent = app.state.char ? 'Continue' : 'Play'; $('op-ver').textContent = 'Build 0.59';
 
   document.addEventListener('pointerdown', unlockAudio, { passive: true });
   $('tt-start').addEventListener('click', () => { sfx.tap(); if (app.state.char && app.state.race.taught) { app.show('home'); app.nextStory(); } else { app.peachReset(); app.show('select'); } });

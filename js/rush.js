@@ -210,7 +210,7 @@ export class RivalRun {
   start(opts) {
     opts = opts || {}; if (!opts.teach && !opts.ghost && !opts.auto && !this.app.state.race.taught) opts = { teach: true };
     if (!opts.practice) this.app.peachPractice = false; // nobody meets the full course before the opening lesson
-    this.startOpts = opts; $('run-result').hidden = true; $('run-paused').hidden = true;
+    this.startOpts = opts; $('run-result').hidden = true; $('run-paused').hidden = true; { const mo = $('res-moment'), rc = $('run-result').querySelector('.run-card'); if (mo) mo.hidden = true; if (rc) rc.hidden = false; }
     if (this.needsTurn()) { this.waiting = true; this.running = false; $('run-turn').hidden = false; try { const el = document.documentElement; if (el.requestFullscreen) el.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); } catch (e) { /* not supported here */ } return; }
     $('run-turn').hidden = true; this.waiting = false; this.heldForTurn = false; this.begin(this.startOpts);
   }
@@ -623,13 +623,14 @@ export class RivalRun {
     const pa = passAt(R), passLine = S.xp ? `<span class="res-pass">+${S.xp} Pass XP · Tier ${pa.tier}${pa.next ? ` · ${PASS_STEP - pa.into} XP to ${passName(pa.next)}` : ' · pass complete'}${S.passGot && S.passGot.length ? `<b>Pass reward: ${S.passGot.join(', ')}!</b>` : ''}</span>` : '';
     $('run-res-road').innerHTML = passLine + (teach ? (S.gotSeed ? '<span>+1 Cloud Wheat seed • Grow wheat for a shield bun.</span>' : '') : `${road ? `<span>${road}</span>` : ''}<b>${ahead}</b>`);
     $('run-result').classList.toggle('is-teach', teach); $('run-again').textContent = teach || (S.firstFinish && nextN) ? 'Next Race' : nextN ? 'Retry' : 'Race Again'; $('run-home2').textContent = teach && S.gotSeed ? 'Plant wheat' : 'Garden';
+    this.resPlace = place; this.resWon = won;
     $('run-res-title').textContent = teach ? `${nth[place]} place • Island restored` : won ? 'You win!' : nth[place] + ' place';
     if (teach) { this.caption(''); this.setCue(null); }
     $('run-res-list').innerHTML = order.map((r, i) => `<li class="${r.human ? 'is-me' : ''}"><b>${nth[i]}</b><span>${r.name}${r.human ? ' (you)' : ' · CPU'}</span><em>${r.done ? r.done.toFixed(1) + ' s' : 'still running'}</em></li>`).join('');
     $('run-res-reward').textContent = teach ? '' : `+${S.reward || reward} Spirit Crystals · +1 seed` + (D.mult > 1 ? ` (${D.name} ×${D.mult})` : '');
     $('run-res-stats').innerHTML = [['Time', secs(me.done)], ['Best', secs(R.best[this.courseId]) + (newBest ? ' · new' : '')], ['Spirit Stars', me.st.stars || 0], ['Best flow', '×' + (me.st.flow || 0)], ['Opponents hit', me.st.hits], ['Obstacles avoided', me.st.dodges]].map(([k, v]) => `<span><small>${k}</small><b>${v}</b></span>`).join('');
     this.app.lobby.progress($('run-res-unlock'));
-    setTimeout(() => { if (this.app.screen !== 'run' || !this.ended) return; const show = () => { $('run-result').hidden = false; }; if (this.unlocks.length) this.app.lobby.celebrate(this.unlocks, show); else show(); }, 2600); // the podium first, then the card
+    setTimeout(() => { if (this.app.screen !== 'run' || !this.ended) return; const show = () => { $('run-result').hidden = false; this.moments(); }; if (this.unlocks.length) this.app.lobby.celebrate(this.unlocks, show); else show(); }, 2600); // the podium first, then the card
     this.hud();
   }
 
@@ -810,6 +811,22 @@ export class RivalRun {
     ctx.textAlign = 'left';
   }
 
+  // ---------- results, one moment at a time: place, then stars, then the Spirit Pass, then the full card ----------
+  moments() {
+    const box = $('res-moment'), card = $('run-result').querySelector('.run-card'), S = this.settled, R = this.app.state.race; if (!box || !card) return;
+    if (!S || !S.xp || this.opts.teach || this.opts.practice) { box.hidden = true; card.hidden = false; return; }
+    const place = this.resPlace || 0, nth = ['1st', '2nd', '3rd', '4th'], st = (R.stars || {})[S.lvl] || {}, got = [st.f, st.g, st.w].filter(Boolean).length, rows = [...$('run-res-awards').querySelectorAll('li')].slice(1, 4).map(li => li.textContent.replace(/NEW|KEPT|NOT YET/gi, '').replace(/[★☆]/g, '').trim());
+    const pa = passAt(R), tiered = S.passGot && S.passGot.length, from = tiered ? 0 : Math.max(0, pa.into - S.xp), steps = [
+      () => `<div class="mo-ribbon" style="background-position:${place * 33.333}% 0">${place + 1}</div><h2>${this.resWon ? 'You win!' : nth[place] + ' place'}</h2><p>${$('run-res-line').textContent}</p>`,
+      S.lvl ? () => `<h2>Level ${S.lvl}</h2><div class="mo-stars">${[0, 1, 2].map(() => '<i>★</i>').join('')}</div><ul class="mo-rows">${rows.map((t, i) => `<li class="${[st.f, st.g, st.w][i] ? '' : 'is-off'}"><span>${t}</span><span>${[st.f, st.g, st.w][i] ? '★' : '☆'}</span></li>`).join('')}</ul>` : null,
+      () => `<h2>+${S.xp} Pass XP</h2><p>Spirit Pass · Tier ${pa.tier}${pa.next ? ` · ${PASS_STEP - pa.into} XP to ${passName(pa.next)}` : ' · complete'}</p><div class="mo-bar"><i style="width:${from}%"></i></div>${tiered ? `<p class="mo-got">New: ${S.passGot.join(', ')}</p>` : ''}`,
+    ].filter(Boolean);
+    let i = 0; const next = () => { if (i >= steps.length) { box.hidden = true; card.hidden = false; return; }
+      box.innerHTML = steps[i]() + `<button class="btn btn--go" id="mo-next">Continue</button>`; i++; box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
+      box.querySelector('#mo-next').addEventListener('click', () => { sfx.tap(); next(); });
+      setTimeout(() => { box.querySelectorAll('.mo-stars i').forEach((el, n) => { if (n < got) setTimeout(() => { el.classList.add('is-on'); sfx.coin(); }, n * 280); }); const bar = box.querySelector('.mo-bar i'); if (bar) bar.style.width = Math.round(pa.into / PASS_STEP * 100) + '%'; }, 120); };
+    card.hidden = true; box.hidden = false; next();
+  }
   // ---------- which drawing a racer shows. The physics decides; this only reads it. Returns [animation, frame], or nothing for the old idle. ----------
   pose(r, now) {
     const A = RACERS[r.id].anim, old = !A.air, sliding = r.slide > 0 && r.ground, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
