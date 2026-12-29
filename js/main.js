@@ -25,6 +25,21 @@ export function getPuzzleMode(n) { return n % 3 === 0 ? 'wordGarden' : 'standard
 const $ = id => document.getElementById(id);
 const SCREENS = ['title', 'select', 'home', 'puzzle', 'words', 'duel', 'run'];
 
+// ----- animation sheets from the 2D art pack: name -> [file, frames, columns, frames per second, still frame for reduced motion] -----
+const SHEETS = { run: ['h_run', 16, 4, 8, 3], jump: ['h_jump', 16, 4, 8, 8], slide: ['h_slide', 16, 4, 8, 8], items: ['h_items', 16, 4, 8, 6], stars: ['h_stars', 16, 4, 8, 11], tug: ['h_tug', 24, 6, 10, 12], treebreak: ['h_treebreak', 12, 4, 8, 11], tree: ['h_tree', 1, 1, 0, 0],
+  gate: ['h_gate', 2, 2, 0, 1], bird: ['h_bird', 8, 4, 8, 4], spark: ['h_spark', 6, 3, 10, 4], cloud_idle: ['h_cloud_idle', 8, 4, 6, 0], cloud_talk: ['h_cloud_talk', 6, 3, 8, 2], cloud_happy: ['h_cloud_happy', 8, 4, 8, 2] };
+// Plays one sheet on an element. With reduced motion it shows the single clearest frame and still calls onEnd on time.
+function sprite(el, name, { from = 0, to, loop = true, fps, onEnd, hold } = {}) {
+  const [file, frames, cols, f0, still] = SHEETS[name], rows = Math.ceil(frames / cols), rate = fps || f0; clearInterval(el._sp); clearTimeout(el._spEnd);
+  el.style.backgroundImage = `url(assets/${file}.webp)`; el.style.backgroundSize = `${cols * 100}% ${rows * 100}%`; el.style.backgroundRepeat = 'no-repeat';
+  const show = i => { el.style.backgroundPosition = `${cols > 1 ? (i % cols) / (cols - 1) * 100 : 0}% ${rows > 1 ? Math.floor(i / cols) / (rows - 1) * 100 : 0}%`; };
+  to = to == null ? frames - 1 : to; let i = from; show(i);
+  if (!rate || to === from) return;
+  if (document.documentElement.classList.contains('calm') || document.body.classList.contains('calm') || document.querySelector('[data-calm]')) { show(hold != null ? hold : loop ? Math.min(to, Math.max(from, still)) : to); if (!loop && onEnd) el._spEnd = setTimeout(onEnd, (to - from + 1) * 1000 / rate); return; }
+  el._sp = setInterval(() => { if (!el.isConnected) return clearInterval(el._sp); i++; if (i > to) { if (loop) i = from; else { clearInterval(el._sp); if (onEnd) onEnd(); return; } } show(i); }, 1000 / rate);
+}
+const stopSprite = el => { clearInterval(el._sp); clearTimeout(el._spEnd); };
+
 const app = {
   state: null, img: {}, atlas: {}, puzzle: null, home: null, screen: 'title',
 
@@ -172,17 +187,25 @@ const app = {
 
   // ---------- bottom sheet ----------
   // ----- the opening scene: one tap picks the racer and starts the tug -----
-  peachReset() { clearTimeout(this.peT); const st = $('pe-stage'); st.className = 'pe-stage'; st.onclick = null; $('pe-tug').src = 'assets/tug1.webp'; $('pe-q').textContent = 'Who gets the peach?'; $('pe-cap').textContent = 'Tap who you race as.'; for (const n of [2, 3, 4]) { const im = new Image(); im.src = `assets/tug${n}.webp`; } },
+  peachReset() { clearTimeout(this.peT); const st = $('pe-stage'); st.className = 'pe-stage'; st.onclick = null; sprite($('pe-tug'), 'tug', { from: 0, to: 5, fps: 6, hold: 0 }); sprite($('pe-tree'), 'tree'); sprite($('pe-gate'), 'gate', { from: 0, to: 0 }); stopSprite($('pe-bird')); stopSprite($('pe-spark')); $('pe-q').textContent = 'Who gets the peach?'; $('pe-cap').textContent = 'Tap who you race as.'; for (const n of ['h_treebreak', 'h_bird', 'h_spark']) { const im = new Image(); im.src = `assets/${n}.webp`; } },
   peach(char, done) {
-    const st = $('pe-stage'), pick = char === 'oni' ? 'o' : 'p', name = char === 'oni' ? 'Oni' : 'Pan Pan';
-    const beats = [{ img: 2, ms: 1000, cls: 'is-pull-' + pick, q: 'Who gets the peach?', cap: `${name} pulls. Hard.` }, { img: 3, ms: 1500, cls: 'is-snap', q: 'You broke the Spirit Tree!', cap: 'The islands drift apart. The gate goes dark.' }, { img: 4, ms: 2600, cls: 'is-dark pick-' + pick, q: 'Carry its light through the gate.', cap: 'The bird has the peach. Tap to run.' }];
-    let i = 0, over = false; const step = () => { if (over) return; clearTimeout(this.peT); if (i >= beats.length) { over = true; st.onclick = null; if (this.screen === 'select') done(); return; } const b = beats[i++]; $('pe-tug').src = `assets/tug${b.img}.webp`; st.className = 'pe-stage is-playing ' + b.cls; $('pe-q').textContent = b.q; $('pe-cap').textContent = b.cap; if (b.cls === 'is-snap') sfx.nope && sfx.nope(); this.peT = setTimeout(step, b.ms); };
-    step(); setTimeout(() => { if (!over) st.onclick = () => { if (i > 1) step(); }; }, 350); // a tap moves the two story lines on early; it cannot skip the choice itself
+    const st = $('pe-stage'), pick = char === 'oni' ? 'o' : 'p', name = char === 'oni' ? 'Oni' : 'Pan Pan', tug = $('pe-tug'); let at = 0, over = false;
+    const say = (q, cap) => { $('pe-q').textContent = q; $('pe-cap').textContent = cap; };
+    const beats = [
+      () => { st.className = 'pe-stage is-playing is-pull-' + pick; say('Who gets the peach?', `${name} pulls. Hard.`); sprite(tug, 'tug', { from: 6, to: 14, loop: false, onEnd: next }); },
+      () => { st.className = 'pe-stage is-playing is-snap'; say('You broke the Spirit Tree!', 'The islands drift apart. The gate goes dark.'); sfx.nope && sfx.nope(); sprite(tug, 'tug', { from: 15, to: 19, loop: false }); sprite($('pe-tree'), 'treebreak', { loop: false }); sprite($('pe-bird'), 'bird', { loop: false }); this.peT = setTimeout(() => sprite($('pe-gate'), 'gate', { from: 1, to: 1 }), 700); this.peT2 = setTimeout(next, 2000); },
+      () => { st.className = 'pe-stage is-playing is-dark pick-' + pick; say('Carry its light through the gate.', 'The bird has the peach. Tap to run.'); sprite($('pe-gate'), 'gate', { from: 1, to: 1 }); sprite($('pe-tree'), 'treebreak', { from: 11, to: 11 }); sprite(tug, 'tug', { from: 20, to: 23, fps: 5, hold: 23 }); sprite($('pe-spark'), 'spark'); this.peT2 = setTimeout(next, 2800); },
+    ];
+    const next = () => { if (over) return; clearTimeout(this.peT); clearTimeout(this.peT2); if (at >= beats.length) { over = true; st.onclick = null; [tug, $('pe-tree'), $('pe-bird'), $('pe-spark')].forEach(stopSprite); if (this.screen === 'select') done(); return; } beats[at++](); };
+    next(); setTimeout(() => { if (!over) st.onclick = () => { if (at >= 2) next(); }; }, 350); // a tap moves the two story lines on early; it cannot skip the choice itself
   },
   replayOpening() { this.closeSheet && this.closeSheet(); this.tourEnd(true); this.run.stop(); this.peachPractice = true; this.peachReset(); this.show('select'); },
   openHelp() {
-    this.sheet({ title: 'How to play', body: `<div class="how-list"><p><b>You run by yourself.</b> Jump low things, slide under high ones, tap the item you pick up.</p><p><b>Finish a race</b> to open the next level. Stars you pick up fill your special.</p><p><b>Seeds grow snacks</b> that help in your next race.</p><button class="btn btn--go" id="how-replay">Replay the opening lesson</button><button class="btn" id="how-tour">Tour the garden</button></div>`, actions: [{ label: 'Close' }],
-      onOpen: root => { root.querySelector('#how-replay').addEventListener('click', () => { sfx.tap(); this.replayOpening(); }); root.querySelector('#how-tour').addEventListener('click', () => { sfx.tap(); this.closeSheet(); this.tourStart(); }); } });
+    const cards = [['run', 'You run by yourself.'], ['jump', 'Tap Jump to clear low things.'], ['slide', 'Tap Slide to go under.'], ['items', 'Boxes give powers. Tap to use.'], ['stars', 'Stars fill your special.']]; let at = 0;
+    this.sheet({ title: 'How to play', body: `<div class="howto"><i class="how-anim" id="how-anim" role="img"></i><p class="how-line" id="how-line" aria-live="polite"></p><div class="how-dots" id="how-dots">${cards.map(() => '<i></i>').join('')}</div><div class="how-nav"><button class="btn" id="how-back">Back</button><button class="btn btn--go" id="how-next">Next</button></div><div class="how-end" id="how-end" hidden><button class="btn btn--go" id="how-replay">Play the lesson</button><button class="btn" id="how-tour">Tour the garden</button></div></div>`, actions: [{ label: 'Close' }],
+      onOpen: root => { const q = id => root.querySelector('#' + id), draw = () => { const [nm, line] = cards[at]; sprite(q('how-anim'), nm); q('how-anim').setAttribute('aria-label', line); q('how-line').textContent = line; [...q('how-dots').children].forEach((d, i) => d.classList.toggle('is-on', i === at)); q('how-back').disabled = at === 0; const last = at === cards.length - 1; q('how-next').hidden = last; q('how-end').hidden = !last; };
+        q('how-next').addEventListener('click', () => { sfx.tap(); at = Math.min(cards.length - 1, at + 1); draw(); }); q('how-back').addEventListener('click', () => { sfx.tap(); at = Math.max(0, at - 1); draw(); });
+        q('how-replay').addEventListener('click', () => { sfx.tap(); this.replayOpening(); }); q('how-tour').addEventListener('click', () => { sfx.tap(); this.closeSheet(); if (this.screen !== 'home') this.show('home'); setTimeout(() => this.tourStart(), 400); }); draw(); } });
   },
   // ----- the cloud spirit's tour: one line per place, a ring on the thing itself -----
   tourStops() { const g = (x, y, w, h) => ({ garden: [x, y, w, h] }), lvl = this.state.race.level || 0; return [
@@ -191,13 +214,14 @@ const app = {
     { ...g(298, 296, 76, 70), text: lvl >= 3 ? 'Kitchen. Bake snacks that help you race.' : 'Kitchen. Opens when you finish Level 3.' }, { ...g(152, 256, 100, 100), text: 'The Spirit Tree. Finish levels to grow it back.' },
     { el: 'home-race', text: 'Race. Always your next level.' }, { el: 'home-road', text: 'Road. Every level and its reward.' }, { el: 'nav-explore', text: 'Games. Mini-games pay seeds and crystals.' }, { el: 'nav-collection', text: 'Stash. Everything you own.' }, { el: 'hud-help', text: 'Need me again? Tap the question mark.' }]; },
   tourStart() { if (this.screen !== 'home') return; this.tourAt = -1; $('tour').hidden = false; $('guide').classList.add('is-toured'); this.tourStep(1); },
-  tourEnd(quiet) { if ($('tour').hidden) return; $('tour').hidden = true; $('guide').classList.remove('is-toured'); (this.state.race.steps = this.state.race.steps || {}).tour = 1; if (!quiet) this.save(); },
+  tourEnd(quiet) { if ($('tour').hidden) return; $('tour').hidden = true; stopSprite(document.querySelector('.tour-face')); $('guide').classList.remove('is-toured'); (this.state.race.steps = this.state.race.steps || {}).tour = 1; if (!quiet) this.save(); },
   tourStep(d) {
     const stops = this.tourStops(); this.tourAt += d; if (this.tourAt >= stops.length) return this.tourEnd();
     const st = stops[this.tourAt], host = $('screen-home').getBoundingClientRect(); let r;
     if (st.garden) { const c = $('home-canvas').getBoundingClientRect(), h = this.home, [x, y, w, hh] = st.garden; r = { left: c.left + h.ox + (x - w / 2) * h.k, top: c.top + h.oy + (y - hh / 2) * h.k, width: w * h.k, height: hh * h.k }; }
     else { const e = $(st.el); if (!e || !e.getBoundingClientRect().width) return this.tourStep(1); r = e.getBoundingClientRect(); }
     const ring = $('tour-ring'), card = $('tour-card'), pad = 5; ring.style.left = r.left - host.left - pad + 'px'; ring.style.top = r.top - host.top - pad + 'px'; ring.style.width = r.width + pad * 2 + 'px'; ring.style.height = r.height + pad * 2 + 'px';
+    sprite(document.querySelector('.tour-face'), this.tourAt === stops.length - 1 ? 'cloud_happy' : 'cloud_talk');
     $('tour-text').textContent = st.text; $('tour-n').textContent = `${this.tourAt + 1} of ${stops.length}`; $('tour-next').textContent = this.tourAt === stops.length - 1 ? 'Got it' : 'Next';
     const ch = card.offsetHeight || 96, mid = r.top - host.top + r.height / 2, below = r.top - host.top + r.height + 14; card.style.top = (mid < host.height * 0.55 ? Math.min(below, host.height - ch - 10) : Math.max(10, r.top - host.top - ch - 14)) + 'px';
   },
@@ -440,7 +464,7 @@ const app = {
         <button class="row" data-act="story"><span><strong>The story</strong><small>How the Spirit World got broken</small></span><em>Open</em></button>
         <button class="row" data-act="switch"><span><strong>Switch character</strong><small>Keeps your island and progress</small></span><em>${CHARACTERS[this.state.char].name}</em></button>
         <button class="row" data-act="erase"><span><strong>Erase save</strong><small>Start over from the title screen</small></span><em>Asks first</em></button></div>
-        <h3>About this build</h3><p>Build 0.54. Music and sound are temporary, made in the browser. ${(window.__artFails || []).length ? 'Art that failed to load on this device: ' + window.__artFails.join(', ') + '.' : 'All art asked for so far has loaded on this device.'} Characters, tiles, crops, scenery, effects and the Yin-Yang artwork are MKYŌ's own art. The race uses MKYŌ's Rush and Course sheets; the earlier battle paintings are kept but unused; the attack and standoff clips were animated from those paintings with Higgsfield as 480p drafts. Companions, decorations and all sounds are temporary stand-ins made in code. Music, online play and purchases are not in this build. Progress is saved in this browser only.</p>`,
+        <h3>About this build</h3><p>Build 0.55. Music and sound are temporary, made in the browser. ${(window.__artFails || []).length ? 'Art that failed to load on this device: ' + window.__artFails.join(', ') + '.' : 'All art asked for so far has loaded on this device.'} Characters, tiles, crops, scenery, effects and the Yin-Yang artwork are MKYŌ's own art. The race uses MKYŌ's Rush and Course sheets; the earlier battle paintings are kept but unused; the attack and standoff clips were animated from those paintings with Higgsfield as 480p drafts. Companions, decorations and all sounds are temporary stand-ins made in code. Music, online play and purchases are not in this build. Progress is saved in this browser only.</p>`,
       actions: [{ label: 'Close' }],
       onOpen: root => {
         root.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => { st[b.dataset.set] = !st[b.dataset.set]; this.applySettings(); this.save(); sfx.tap(); this.openSettings(); }));
@@ -468,11 +492,11 @@ function boot(restored) {
   if (saveTrouble) app.notify.push({ type: 'warning', title: 'Not saved', description: 'This browser is not storing progress.', duration: 2000 });
   app.applySettings();
   $('hud-seed-pill').prepend(tileIcon('seed', 18)); $('hud-crystal-pill').prepend(tileIcon('crystal', 18));
-  $('tt-start').textContent = app.state.char ? 'Continue' : 'Play'; $('op-ver').textContent = 'Build 0.54';
+  $('tt-start').textContent = app.state.char ? 'Continue' : 'Play'; $('op-ver').textContent = 'Build 0.55';
 
   document.addEventListener('pointerdown', unlockAudio, { passive: true });
   $('tt-start').addEventListener('click', () => { sfx.tap(); if (app.state.char && app.state.race.taught) { app.show('home'); app.nextStory(); } else { app.peachReset(); app.show('select'); } });
-  $('tt-how').addEventListener('click', () => { sfx.tap(); if (app.state.char && app.state.race.taught) app.replayOpening(); else { app.peachReset(); app.show('select'); } });
+  $('tt-how').addEventListener('click', () => { sfx.tap(); if (app.state.char && app.state.race.taught) app.openHelp(); else { app.peachReset(); app.show('select'); } });
   $('hud-help').addEventListener('click', () => { sfx.tap(); app.openHelp(); });
   $('tour-next').addEventListener('click', () => { sfx.tap(); app.tourStep(1); });
   $('tour-skip').addEventListener('click', () => { sfx.tap(); app.tourEnd(); });

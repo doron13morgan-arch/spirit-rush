@@ -571,9 +571,9 @@ body.big{font-size:18px}
 <section class="screen" id="screen-select" hidden>
   <h2 id="pe-q">Who gets the peach?</h2>
   <div class="pe-stage" id="pe-stage">
-    <i class="pe-tree" id="pe-tree" aria-hidden="true"></i><i class="pe-gate" aria-hidden="true"></i><i class="pe-bird" aria-hidden="true"></i>
-    <img id="pe-tug" src="assets/tug1.webp" alt="Pan Pan and Oni both reach for the golden peach under the Spirit Tree">
-    <i class="pe-spark" aria-hidden="true"></i>
+    <i class="pe-tree" id="pe-tree" aria-hidden="true"></i><i class="pe-gate" id="pe-gate" aria-hidden="true"></i><i class="pe-bird" id="pe-bird" aria-hidden="true"></i>
+    <i id="pe-tug" role="img" aria-label="Pan Pan and Oni both pull on the golden peach while Saint sneaks up and Kuku sleeps"></i>
+    <i class="pe-spark" id="pe-spark" aria-hidden="true"></i>
     <button class="pe-pick pe-pick--p" data-char="panther"><i aria-hidden="true">←</i><b>Pan Pan</b><small>Lightning</small></button>
     <button class="pe-pick pe-pick--o" data-char="oni"><b>Oni</b><small>Fire</small><i aria-hidden="true">→</i></button>
   </div>
@@ -1037,7 +1037,7 @@ body .rl-tools .rl-coll{display:flex;flex-direction:column;align-items:center;ju
 .aw-star{font:400 20px/1 var(--font-body);font-style:normal;color:#B8862B;text-align:center}li:not(.is-on)>.aw-star{color:var(--ink-secondary);opacity:.6}
 /* help is always one tap away */
 .hud-help{font:800 20px/1 var(--font-display);color:var(--ink-primary)}
-.op-how{margin-top:8px;min-height:44px;padding:0 18px;border-radius:999px;background:rgba(255,248,232,.85);color:var(--ink-primary);font:800 14px/1 var(--font-body);border:2px solid rgba(56,37,29,.5)}
+body .op-how{min-height:44px;padding:0 14px;background:none;border:0;box-shadow:none;color:#FFF5DF;font:800 15px/1 var(--font-body);letter-spacing:.02em;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px;text-shadow:0 1px 3px rgba(40,20,30,.6)}body .op-how:active{opacity:.7}
 /* the cloud spirit's tour of the garden */
 .tour{position:absolute;inset:0;z-index:40}.tour[hidden]{display:none}
 .tour-ring{position:absolute;border-radius:18px;box-shadow:0 0 0 4px #FFD76A,0 0 0 2000px rgba(40,26,34,.5);transition:all .25s ease;pointer-events:none}
@@ -1057,6 +1057,29 @@ body .rl-tools .rl-coll{display:flex;flex-direction:column;align-items:center;ju
 #run-res-awards li.aw-next,#run-res-awards li.aw-got{display:block;text-align:center;font:800 13px/1.2 var(--font-body);color:var(--ink-body)}#run-res-awards li.aw-got{color:#2F6B57}
 .road-stars{margin:0 0 8px;text-align:center;font:700 14px/1.3 var(--font-body);color:var(--ink-body)}.road-stars b{color:var(--ink-primary)}
 .road li em{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-style:normal}.road-replay{min-height:40px;padding:0 12px;border-radius:999px;background:var(--ink-primary);color:#FFF8E8;font:800 12px/1 var(--font-body)}
+
+/* build 0.55: the opening, the help cards and the guide all use the animated 2D art pack */
+.pe-stage .pe-tree{left:50%;top:0;width:min(84%,46vh);aspect-ratio:1;transform:translateX(-50%);filter:none!important}
+.pe-stage .pe-gate{right:1%;top:2%;width:min(24%,15vh);aspect-ratio:1;filter:none!important}
+.pe-stage .pe-bird{left:50%;top:14%;width:min(46%,26vh);aspect-ratio:1;transform:translateX(-50%);opacity:1!important;display:none;background-color:transparent}
+.pe-stage.is-snap .pe-bird{display:block}
+.pe-stage #pe-tug{position:absolute;left:50%;bottom:66px;width:min(98%,50vh);aspect-ratio:1;margin:0;transform:translateX(-50%);display:block}
+.pe-stage.is-pull-p #pe-tug,.pe-stage.is-pull-o #pe-tug{animation:none}
+.pe-stage.is-snap #pe-tug{animation:pe-shake2 .09s linear 6}@keyframes pe-shake2{25%{transform:translateX(calc(-50% - 7px)) translateY(3px)}75%{transform:translateX(calc(-50% + 7px)) translateY(-3px)}}
+.pe-stage .pe-spark{background:none;border-radius:0;width:min(42%,22vh);height:auto;aspect-ratio:1;bottom:auto;top:auto;animation:none!important;opacity:0;transform:translateX(-50%)}
+.pe-stage.is-dark .pe-spark{opacity:1;bottom:26%}
+.pe-stage.is-dark.pick-p .pe-spark{left:38%}.pe-stage.is-dark.pick-o .pe-spark{left:62%}
+[data-calm] .pe-stage #pe-tug{animation:none!important}
+@media (orientation:landscape) and (max-height:520px){.pe-stage #pe-tug{bottom:0;width:min(44%,70vh)}.pe-stage .pe-tree{width:min(40%,62vh)}.pe-stage.is-dark .pe-spark{bottom:16%;width:min(18%,30vh)}}
+.howto{display:flex;flex-direction:column;align-items:center;gap:8px}.how-anim{display:block;width:min(72vw,36vh,260px);aspect-ratio:1;border-radius:20px;background-color:#F6E8CC;border:3px solid var(--ink-primary)}
+.how-line{margin:0;min-height:2.4em;font:700 20px/1.2 var(--font-display);color:var(--ink-primary);text-align:center}
+.how-dots{display:flex;gap:8px}.how-dots i{width:10px;height:10px;border-radius:50%;border:2px solid var(--ink-primary)}.how-dots i.is-on{background:var(--ink-primary)}
+.how-nav,.how-end{display:flex;gap:8px;width:100%}.how-nav .btn,.how-end .btn{flex:1;min-height:48px}.how-nav .btn:disabled{opacity:.35}.how-nav [hidden],.how-end[hidden]{display:none}
+.tour-face{background-image:none}
+@media (orientation:landscape) and (max-height:520px){.howto{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center}.how-anim{grid-row:1 / span 4;width:min(34vw,44vh)}}
+
+#sheet .how-line{font:700 20px/1.2 var(--font-display)!important;color:var(--ink-primary)}
+.pe-stage.is-dark .pe-gate{filter:brightness(.6) saturate(.5)!important}
 </style>
 <script type="module" src="js/main.js"></script>
 </body>
