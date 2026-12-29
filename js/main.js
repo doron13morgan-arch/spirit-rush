@@ -1,6 +1,6 @@
 // MKYŌ: Rival Grounds — app shell: screens, menus, saving.
 import { inviteText } from './friend.js';
-import { playLevel, roadAt, ROAD, BUILT_LEVELS, starsOf, starText, nextStarReward, totalStars, COURSES, courseOf, RACERS, weekKey, weekEnds, weeklyCourse, clock, boardRows, PASS, PASS_STEP, passAt, passName, addPassXp, bestOn, freeCourse } from './racers.js';
+import { playLevel, roadAt, ROAD, BUILT_LEVELS, starsOf, starText, nextStarReward, totalStars, COURSES, courseOf, RACERS, weekKey, weekEnds, weeklyCourse, clock, boardRows, PASS, PASS_STEP, passAt, passName, addPassXp, bestOn, freeCourse, missionAt, MISSIONS, MISSION_PAY, huntAt } from './racers.js';
 import { logEvent, playLog, clearLog, logSummary } from './log.js';
 import { decodeRun } from './friend.js';
 import { CHARACTERS, LEVELS, DUEL, RIVALRY, KITS, TILE_ORDER, fiveKinds, DUEL_ENABLED, TILES, CROPS, DECOR, COMPANIONS, RECIPES, QUESTS, STREAK, DAILY } from './config.js';
@@ -127,7 +127,7 @@ const app = {
     this.sheet({
       title: 'Today',
       body: `<h3>${rival}'s challenge</h3><div class="rows"><button class="row ${s.daily.challenge ? 'is-on' : ''}" data-daily><span><strong>Beat today's board</strong><small>Same board for every player today. ${DAILY.moves} moves.</small></span><em>${s.daily.challenge ? 'Done · replay' : DAILY.reward.coins + ' coins'}</em></button></div>
-        ${this.passCard()}<h3>Quests</h3><div class="rows">${rows}</div><p style="margin-top:10px">New quests and a new board every day. Miss a day and nothing is lost.</p>`,
+        ${this.missionCard()}${this.passCard()}<h3>Quests</h3><div class="rows">${rows}</div><p style="margin-top:10px">New quests and a new board every day. Miss a day and nothing is lost.</p>`,
       actions: [{ label: 'Close' }],
       onOpen: root => {
         root.querySelector('[data-daily]').addEventListener('click', () => { sfx.tap(); this.startDaily(); });
@@ -210,6 +210,13 @@ const app = {
         q('how-next').addEventListener('click', () => { sfx.tap(); at = Math.min(cards.length - 1, at + 1); draw(); }); q('how-back').addEventListener('click', () => { sfx.tap(); at = Math.max(0, at - 1); draw(); });
         q('how-replay').addEventListener('click', () => { sfx.tap(); this.replayOpening(); }); q('how-tour').addEventListener('click', () => { sfx.tap(); this.closeSheet(); if (this.screen !== 'home') this.show('home'); setTimeout(() => this.tourStart(), 400); }); draw(); } });
   },
+  // ----- missions and the word hunt: what to aim for in your next few races -----
+  missionCard() {
+    const R = this.state.race, mi = missionAt(R), hu = huntAt(R, this.today());
+    const rows = mi.set ? mi.tasks.map(t => `<div class="mis-row ${t.have >= t.n ? 'is-on' : ''}"><span>${t.text}</span><em>${t.have >= t.n ? 'Done' : t.have + ' / ' + t.n}</em><i><b style="width:${Math.round(t.have / t.n * 100)}%"></b></i></div>`).join('') : '<p class="pass-how">Every mission set is finished.</p>';
+    const word = hu.waiting ? `<p class="pass-how">Today's word is found. A new one arrives tomorrow.</p>` : `<div class="hunt">${hu.word.split('').map((ch, i) => `<b class="${i < hu.got ? 'is-on' : ''}">${i < hu.got ? ch : ''}</b>`).join('')}</div><p class="pass-how">Two letter tiles float above jumps in each race. Finish the race to keep them. The word waits until you finish it.</p>`;
+    return `<h3>Missions <small style="font-weight:800;color:var(--ink-secondary)">Rank ${mi.rank}${mi.set ? ` · set ${mi.rank + 1} of ${MISSIONS.length} pays ${MISSION_PAY[mi.rank]} crystals` : ''}</small></h3><div class="mis">${rows}</div><h3>Word hunt</h3>${word}`;
+  },
   // ----- the Spirit Pass card: where you are, what is next, and the title you wear -----
   passCard() {
     const R = this.state.race, pa = passAt(R), titles = Object.keys(R.titles || {}), upcoming = PASS.slice(pa.tier, pa.tier + 3).map((t, i) => `<li><b>${pa.tier + i + 1}</b><span>${passName(t)}</span></li>`).join('');
@@ -219,6 +226,7 @@ const app = {
   },
   // ----- the leaderboard: your times and your friends' recorded runs. Nothing on it is invented. -----
   openBoard(tab, course) {
+    if (!this.state.race.name && !this.state.race.nameAsked) return this.openName(() => this.openBoard(tab, course));
     const R = this.state.race, esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), wkCourse = weeklyCourse(); tab = tab || 'week'; course = tab === 'week' ? wkCourse : course || R.pick || wkCourse;
     const rows = boardRows(R, course, tab === 'week'), me = rows.find(r => r.me), others = rows.filter(r => !r.me), ends = weekEnds(), left = Math.max(0, ends - Date.now()), d = Math.floor(left / 864e5), h = Math.floor(left % 864e5 / 36e5);
     const when = ends.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
@@ -227,7 +235,7 @@ const app = {
     else if (!others.length) target = `Your best is ${clock(me.time)}. Set a time, then invite a friend.`;
     else if (me.rank === 1) { const nx = rows[rows.indexOf(me) + 1]; target = nx ? `You lead. ${esc(nx.name)} is ${(nx.time - me.time).toFixed(2)} s behind.` : `You lead with ${clock(me.time)}.`; }
     else { const up = rows[rows.indexOf(me) - 1]; target = `${esc(up.name)} ${clock(up.time)} • You ${clock(me.time)} • Cut ${(me.time - up.time + 0.01).toFixed(2)} s to pass ${esc(up.name)}.`; }
-    const list = rows.length ? rows.map(r => `<li class="${r.me ? 'is-me' : ''}"><b>${r.rank}</b><span><strong>${esc(r.me ? (R.name || 'You') + (R.name ? ' (you)' : '') : r.name)}</strong><small>${(RACERS[r.racer] || {}).name || ''}${r.me ? (R.title ? ' · ' + esc(R.title) : '') : ' · recorded run'}</small></span><em>${clock(r.time)}</em>${r.me ? '' : `<button class="lb-race" data-idx="${r.idx}">Race</button>`}</li>`).join('') : '<li class="lb-empty">No times yet.</li>';
+    const list = rows.length ? rows.map(r => `<li class="${r.me ? 'is-me' : ''}"><b>${r.rank}</b><span><strong>${esc(r.me ? (R.name || 'You') + (R.name ? ' (you)' : '') : r.name)}</strong><small>${(RACERS[r.racer] || {}).name || ''}${r.me ? (R.title ? ' · ' + esc(R.title) : '') + ((R.mis || {}).set ? ' · Rank ' + R.mis.set : '') : ' · recorded run'}</small></span><em>${clock(r.time)}</em>${r.me ? '' : `<button class="lb-race" data-idx="${r.idx}">Race</button>`}</li>`).join('') : '<li class="lb-empty">No times yet.</li>';
     const mine = tab === 'all' ? ((R.log || {})[course] || []) : [], hist = mine.length > 1 ? `<p class="lb-hist"><b>Your best runs</b> ${mine.map(x => clock(x.t)).join(' · ')}</p>` : '';
     const last = tab === 'week' && R.weekly && R.weekly.last ? `<p class="lb-hist">Last week: ${courseOf(R.weekly.last.course).name}, ${clock(R.weekly.last.best)}</p>` : '';
     const chips = tab === 'all' ? `<div class="lb-chips">${COURSES.map(c => `<button class="${c.id === course ? 'is-on' : ''}" data-course="${c.id}">${c.name}</button>`).join('')}</div>` : '';
@@ -441,7 +449,7 @@ const app = {
       if (cur.go === 'race') this.startRivalry(); else if (cur.go === 'plant') this.home.openPlant(Math.max(0, free)); else if (cur.go === 'harvest') { const n = s.plots.findIndex(p => this.home.ripe(p)); if (n >= 0) this.home.tapPlot(n); setTimeout(() => this.refreshHud(), 900); } else if (cur.go === 'kitchen') this.home.openKitchen(); });
   },
   // Send the game to a friend: the phone's share sheet where there is one, otherwise copy, otherwise show the text to copy by hand.
-  invite() {
+  invite() { if (!this.state.race.name && !this.state.race.nameAsked) return this.openName(() => this.invite());
     const text = inviteText(this.state.race), show = note => this.sheet({ title: 'Send to a friend', body: `<p>${note}</p><textarea class="inv" readonly rows="5">${text.replace(/[<>&]/g, '')}</textarea><p><small>Your friend opens the link, plays, and can enter your code under Race → Friend race.</small></p>`, actions: [{ label: 'Copy', primary: true, keep: true, run: () => { const t = document.querySelector('.inv'); if (t) { t.focus(); t.select(); try { document.execCommand('copy'); } catch (e) { /* they can copy by hand */ } } } }, { label: 'Close' }] });
     if (navigator.share) { navigator.share({ text }).catch(e => { if (!e || e.name !== 'AbortError') show('Sharing is not available here. Copy this message and send it.'); }); return; }
     try { navigator.clipboard.writeText(text).then(() => show('Copied. Paste it into a text to your friend.'), () => show('Copy this message and send it to your friend.')); } catch (e) { show('Copy this message and send it to your friend.'); }
@@ -499,6 +507,13 @@ const app = {
     });
   },
 
+  // Your racing name: shown on the leaderboard and carried in the codes you send to friends. Kept on this device; there are no accounts.
+  openName(after) {
+    const R = this.state.race, clean = v => String(v || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 10); R.nameAsked = true; this.save();
+    this.sheet({ title: 'Your name', body: `<p>This is the name friends see on the leaderboard and on the codes you send. It is saved on this device only.</p><label class="flab">Name<input id="nm-in" maxlength="10" value="${(R.name || '').replace(/[^A-Za-z0-9]/g, '')}" placeholder="Letters and numbers" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label><p id="nm-msg" aria-live="polite"></p>`,
+      onOpen: root => { const el = root.querySelector('#nm-in'); if (el) { el.addEventListener('input', () => { const v = clean(el.value); if (v !== el.value) el.value = v; }); el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } }); } },
+      actions: [{ label: 'Save', primary: true, keep: true, run: () => { const el = document.getElementById('nm-in'), v = clean(el && el.value); if (!v) { const m = document.getElementById('nm-msg'); if (m) m.textContent = 'Type at least one letter or number.'; return; } R.name = v; this.save(); sfx.coin(); this.closeSheet(); if (after) after(); else this.openSettings(); } }, { label: R.name ? 'Keep ' + R.name : 'Not now', keep: true, run: () => { this.closeSheet(); if (after) after(); } }] });
+  },
   // The tester's play log: what it holds, and three plain choices. Nothing leaves the device unless the player shares it.
   openPlayLog() {
     const m = logSummary(), text = () => JSON.stringify({ game: 'MKYŌ Spirit Rush', build: BUILD, exported: new Date().toISOString(), summary: logSummary(), events: playLog() });
@@ -518,9 +533,10 @@ const app = {
         <button class="row" data-act="guide"><span><strong>How to play</strong><small>The six things this game has</small></span><em>Open</em></button>
         <button class="row" data-act="story"><span><strong>The story</strong><small>How the Spirit World got broken</small></span><em>Open</em></button>
         <button class="row" data-act="switch"><span><strong>Switch character</strong><small>Keeps your island and progress</small></span><em>${CHARACTERS[this.state.char].name}</em></button>
+        <button class="row" data-act="name"><span><strong>Your name</strong><small>Shown on the leaderboard and on codes you send</small></span><em>${this.state.race.name || 'Set'}</em></button>
         <button class="row" data-act="playlog"><span><strong>Play log</strong><small>Kept on this device only. Share it if you are helping test.</small></span><em>Open</em></button>
         <button class="row" data-act="erase"><span><strong>Erase save</strong><small>Start over from the title screen</small></span><em>Asks first</em></button></div>
-        <h3>About this build</h3><p>Build 0.63. Music and sound are temporary, made in the browser. ${(window.__artFails || []).length ? 'Art that failed to load on this device: ' + window.__artFails.join(', ') + '.' : 'All art asked for so far has loaded on this device.'} Characters, tiles, crops, scenery, effects and the Yin-Yang artwork are MKYŌ's own art. The race uses MKYŌ's Rush and Course sheets; the earlier battle paintings are kept but unused; the attack and standoff clips were animated from those paintings with Higgsfield as 480p drafts. Companions, decorations and all sounds are temporary stand-ins made in code. Music, online play and purchases are not in this build. Progress is saved in this browser only.</p>`,
+        <h3>About this build</h3><p>Build 0.66. Music and sound are temporary, made in the browser. ${(window.__artFails || []).length ? 'Art that failed to load on this device: ' + window.__artFails.join(', ') + '.' : 'All art asked for so far has loaded on this device.'} Characters, tiles, crops, scenery, effects and the Yin-Yang artwork are MKYŌ's own art. The race uses MKYŌ's Rush and Course sheets; the earlier battle paintings are kept but unused; the attack and standoff clips were animated from those paintings with Higgsfield as 480p drafts. Companions, decorations and all sounds are temporary stand-ins made in code. Music, online play and purchases are not in this build. Progress is saved in this browser only.</p>`,
       actions: [{ label: 'Close' }],
       onOpen: root => {
         root.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => { st[b.dataset.set] = !st[b.dataset.set]; this.applySettings(); this.save(); sfx.tap(); this.openSettings(); }));
@@ -529,6 +545,7 @@ const app = {
         root.querySelector('[data-act="wordtut"]').addEventListener('click', () => { sfx.tap(); this.startWords({ tutorial: true }); });
         root.querySelector('[data-act="guide"]').addEventListener('click', () => { sfx.tap(); this.closeSheet(); this.openGuide(); });
         root.querySelector('[data-act="story"]').addEventListener('click', () => { sfx.tap(); this.closeSheet(); this.openStory(); });
+        root.querySelector('[data-act="name"]').addEventListener('click', () => { sfx.tap(); this.openName(); });
         root.querySelector('[data-act="playlog"]').addEventListener('click', () => { sfx.tap(); this.openPlayLog(); });
         root.querySelector('[data-act="switch"]').addEventListener('click', () => { sfx.tap(); this.closeSheet(); this.show('select'); });
         root.querySelector('[data-act="erase"]').addEventListener('click', () => this.sheet({
@@ -540,7 +557,7 @@ const app = {
   },
 };
 
-const BUILD = '0.63';
+const BUILD = '0.66';
 function boot(restored) {
   app.state = loadSave(restored); logEvent('session', { build: BUILD, w: innerWidth, h: innerHeight, dpr: +(devicePixelRatio || 1).toFixed(1), level: (app.state.race || {}).level || 0, standalone: !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) });
   for (const id in CHARACTERS) { const im = new Image(); im.src = CHARACTERS[id].img; app.img[id] = im; const at = new Image(), load = () => { if (!at.src) at.src = 'assets/' + id + '-atlas.webp'; }; app.atlas[id] = at; if (app.state.char === id) load(); else setTimeout(load, 2500); } // your own spirit's sheet first; the other one (about 1 MB) follows once the title is up
@@ -550,7 +567,7 @@ function boot(restored) {
   if (saveTrouble) app.notify.push({ type: 'warning', title: 'Not saved', description: 'This browser is not storing progress.', duration: 2000 });
   app.applySettings();
   $('hud-seed-pill').prepend(tileIcon('seed', 18)); $('hud-crystal-pill').prepend(tileIcon('crystal', 18));
-  $('tt-start').textContent = app.state.char ? 'Continue' : 'Play'; $('op-ver').textContent = 'Build 0.63';
+  $('tt-start').textContent = app.state.char ? 'Continue' : 'Play'; $('op-ver').textContent = 'Build 0.66';
 
   document.addEventListener('pointerdown', unlockAudio, { passive: true });
   $('tt-start').addEventListener('click', () => { sfx.tap(); if (app.state.char && app.state.race.taught) { app.show('home'); app.nextStory(); } else { app.peachReset(); app.show('select'); } });

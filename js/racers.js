@@ -121,9 +121,19 @@ export const ROAD = [
   { n: 7, course: 'arena', reward: 'Sticky Mochi', opens: 'Spirit Arena. Rivals race harder and boxes come in pairs', goal: 'Hit 2 rivals', diff: 'competitive', hard: true },
   { n: 8, course: 'bamboo', reward: 'Radish Bomb', opens: 'Bamboo Bend at night pace', goal: 'Block 2 hits', diff: 'competitive', hard: true },
   { n: 9, course: 'lantern', reward: 'Golden Fruit', opens: 'The comeback item: last place only', goal: 'Finish in the top 2', diff: 'expert', hard: true },
-  { n: 10, course: 'ember', reward: 'Champion skin colours', opens: 'Every racer gets their win-skin', goal: 'Finish without being hit', diff: 'expert', hard: true },
+  { n: 10, course: 'ember', reward: 'Champion skin colours', opens: 'Every racer gets their win-skin', goal: 'Finish without being hit', diff: 'expert', hard: true },  // Levels 11 to 20: new layouts built from a fixed seed, so each is the same every time and can be learned. `test` decides the skill star.
+  { n: 11, course: 'petal', gen: { seed: 1101, d: 0.25 }, reward: '60 crystals', pay: { crystals: 60 }, opens: 'A new layout on Petal Path', goal: 'Collect 110 Spirit Stars', test: m => (m.st.stars || 0) >= 110, diff: 'competitive', hard: true },
+  { n: 12, course: 'bamboo', gen: { seed: 1202, d: 0.35 }, reward: '60 crystals', pay: { crystals: 60 }, opens: 'A new layout on Bamboo Bend', goal: 'Finish without tripping', test: m => !(m.st.trips > 0), diff: 'competitive', hard: true },
+  { n: 13, course: 'lantern', gen: { seed: 1303, d: 0.45 }, reward: '80 crystals', pay: { crystals: 80 }, opens: 'A new layout on Lantern Lane', goal: 'Dodge an attack', test: m => (m.st.evades || 0) >= 1, diff: 'competitive', hard: true },
+  { n: 14, course: 'ember', gen: { seed: 1404, d: 0.55 }, reward: '80 crystals', pay: { crystals: 80 }, opens: 'A new layout on Ember Ridge', goal: 'Reach Flow ×12', test: m => (m.st.flow || 0) >= 12, diff: 'competitive', hard: true },
+  { n: 15, course: 'arena', gen: { seed: 1505, d: 0.6 }, reward: 'The title "Trailblazer"', pay: { crystals: 100, title: 'Trailblazer' }, opens: 'A new layout in Spirit Arena', goal: 'Hit 2 rivals', test: m => (m.st.hits || 0) >= 2, diff: 'expert', hard: true },
+  { n: 16, course: 'petal', gen: { seed: 1606, d: 0.7 }, reward: '100 crystals', pay: { crystals: 100 }, opens: 'Petal Path, packed tighter', goal: 'Trip no more than once', test: m => (m.st.trips || 0) <= 1, diff: 'expert', hard: true },
+  { n: 17, course: 'bamboo', gen: { seed: 1707, d: 0.8 }, reward: '120 crystals', pay: { crystals: 120 }, opens: 'Bamboo Bend, packed tighter', goal: 'Land a Cloud Skip', test: m => (m.st.skips || 0) >= 1, diff: 'expert', hard: true },
+  { n: 18, course: 'lantern', gen: { seed: 1808, d: 0.85 }, reward: '120 crystals', pay: { crystals: 120 }, opens: 'Lantern Lane, packed tighter', goal: 'Block or dodge 2 attacks', test: m => (m.st.evades || 0) + (m.st.blocks || 0) >= 2, diff: 'expert', hard: true },
+  { n: 19, course: 'ember', gen: { seed: 1909, d: 0.95 }, reward: '150 crystals', pay: { crystals: 150 }, opens: 'Ember Ridge, packed tighter', goal: 'Finish without a trip or a hit', test: m => !(m.st.trips > 0) && !(m.st.knocked > 0), diff: 'expert', hard: true },
+  { n: 20, course: 'arena', gen: { seed: 2010, d: 1 }, reward: 'The title "World Champion"', pay: { crystals: 300, title: 'World Champion' }, opens: 'The last race in Spirit Arena', goal: 'Reach Flow ×20', test: m => (m.st.flow || 0) >= 20, diff: 'expert', hard: true },
 ];
-export const BUILT_LEVELS = 10;
+export const BUILT_LEVELS = 20;
 export const roadAt = n => ROAD.find(l => l.n === n);
 // the level a race will be: the next unfinished built level, or 0 for an open race once all built levels are done
 export const playLevel = R => ((R.level || 0) < BUILT_LEVELS ? (R.level || 0) + 1 : 0);
@@ -131,7 +141,7 @@ export const starsOf = (R, n) => { const s = (R.stars || {})[n] || {}; return (s
 export const starText = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 
 // ---------- stars are never spent: at each total they hand over a cosmetic the game already has ----------
-export const STAR_REWARDS = [{ at: 5, trail: 'spark', name: 'Spark trail' }, { at: 10, crystals: 80, name: '80 crystals' }, { at: 15, trail: 'cloud', name: 'Cloud trail' }, { at: 20, skins: true, name: 'a new look for every racer' }, { at: 25, trail: 'storm', name: 'Storm trail' }, { at: 30, crystals: 250, name: '250 crystals' }];
+export const STAR_REWARDS = [{ at: 5, trail: 'spark', name: 'Spark trail' }, { at: 10, crystals: 80, name: '80 crystals' }, { at: 15, trail: 'cloud', name: 'Cloud trail' }, { at: 20, skins: true, name: 'a new look for every racer' }, { at: 25, trail: 'storm', name: 'Storm trail' }, { at: 30, crystals: 250, name: '250 crystals' }, { at: 36, crystals: 150, name: '150 crystals' }, { at: 42, crystals: 200, name: '200 crystals' }, { at: 48, crystals: 250, name: '250 crystals' }, { at: 54, crystals: 300, name: '300 crystals' }, { at: 60, crystals: 500, name: '500 crystals' }];
 export const nextStarReward = R => { const n = totalStars(R), r = STAR_REWARDS.find(x => x.at > Math.max(n, R.starPaid || 0)) || null; return r ? { ...r, need: r.at - n } : null; };
 // Pays every milestone reached and not yet paid, once. A trail already bought turns into its price in crystals.
 export function claimStarRewards(R, inv) {
@@ -187,3 +197,32 @@ export const bestOn = (R, course) => { const l = (R.log || {})[course]; return l
 export const freeCourse = R => { const open = COURSES.filter(c => courseOpen(R, c.id)); if (!open.length) return 'petal'; const seen = R.seen || {}; return open.slice().sort((a, b) => (seen[a.id] || 0) - (seen[b.id] || 0))[0].id; };
 // the first finished level that still has a star to earn
 export const starsLeft = R => { for (const l of ROAD) { if (l.soon || l.n > BUILT_LEVELS || (R.level || 0) < l.n) continue; const st = (R.stars || {})[l.n] || {}, miss = [!st.g && l.goal, !st.w && 'Finish first'].filter(Boolean); if (miss.length) return { n: l.n, miss }; } return null; };
+
+// ---------- Missions: sets of three tasks that build up across races. Finishing a set raises your Mission Rank. Nothing expires. ----------
+export const MISSIONS = [
+  [['races', 3, 'Finish 3 races'], ['stars', 250, 'Collect 250 Spirit Stars'], ['boxes', 12, 'Pop 12 boxes']],
+  [['dodges', 25, 'Clear 25 obstacles'], ['zips', 10, 'Take 10 zip strips'], ['top2', 3, 'Finish in the top 2 three times']],
+  [['evades', 3, 'Dodge 3 attacks'], ['hits', 6, 'Hit rivals 6 times'], ['flow12', 2, 'Reach Flow ×12 in 2 races']],
+  [['wins', 3, 'Win 3 races'], ['skips', 3, 'Land 3 Cloud Skips'], ['clean', 2, 'Finish 2 races without tripping']],
+  [['stars', 600, 'Collect 600 Spirit Stars'], ['blocks', 4, 'Block 4 attacks'], ['items', 15, 'Use 15 power-ups']],
+  [['bests', 2, 'Set 2 new best times'], ['evades', 6, 'Dodge 6 attacks'], ['top2', 6, 'Finish in the top 2 six times']],
+  [['races', 10, 'Finish 10 races'], ['zips', 30, 'Take 30 zip strips'], ['flow20', 1, 'Reach Flow ×20']],
+  [['wins', 6, 'Win 6 races'], ['clean', 4, 'Finish 4 races without tripping'], ['hits', 12, 'Hit rivals 12 times']],
+  [['stars', 1500, 'Collect 1,500 Spirit Stars'], ['evades', 10, 'Dodge 10 attacks'], ['boxes', 60, 'Pop 60 boxes']],
+  [['wins', 10, 'Win 10 races'], ['flow20', 3, 'Reach Flow ×20 in 3 races'], ['bests', 5, 'Set 5 new best times']],
+];
+export const MISSION_PAY = [40, 50, 60, 70, 100, 100, 120, 140, 160, 300], MISSION_TITLE = { 5: 'Trail Scout', 10: 'Spirit Runner' };
+export const missionAt = R => { const m = R.mis || { set: 0, p: {} }, set = MISSIONS[m.set] || null; return { rank: m.set, set, tasks: set ? set.map(([k, n, text]) => ({ k, n, text, have: Math.min(n, (m.p || {})[k] || 0) })) : [] }; };
+// Adds one finished race to the current set; pays and moves on when all three tasks are done. Returns what was just completed, if anything.
+export function missionRace(S, f) {
+  const R = S.race; R.mis = R.mis || { set: 0, p: {} }; const set = MISSIONS[R.mis.set]; if (!set) return null; const p = R.mis.p;
+  const add = { races: 1, stars: f.stars, boxes: f.boxes, dodges: f.dodges, zips: f.zips, top2: f.place <= 1 ? 1 : 0, evades: f.evades, hits: f.hits, flow12: f.flow >= 12 ? 1 : 0, flow20: f.flow >= 20 ? 1 : 0, wins: f.place === 0 ? 1 : 0, skips: f.skips, clean: f.trips ? 0 : 1, blocks: f.blocks, items: f.items, bests: f.best ? 1 : 0 };
+  for (const [k] of set) p[k] = (p[k] || 0) + (add[k] || 0);
+  if (!set.every(([k, n]) => (p[k] || 0) >= n)) return null;
+  const rank = R.mis.set + 1, pay = MISSION_PAY[R.mis.set] || 100, title = MISSION_TITLE[rank] || null; S.inv.crystal += pay; if (title) { (R.titles = R.titles || {})[title] = 1; if (!R.title) R.title = title; }
+  R.mis = { set: rank, p: {} }; return { rank, pay, title };
+}
+// ---------- The letter hunt: one word at a time, two letters to find per race. The word waits for you; a new one comes the day after you finish. ----------
+export const HUNT_WORDS = ['PEACH', 'SPIRIT', 'PANPAN', 'ONI', 'SAINT', 'KUKU', 'PETAL', 'BAMBOO', 'LANTERN', 'EMBER', 'ARENA', 'RUSH', 'BLOSSOM', 'MKYO'];
+export function huntAt(R, today) { const h = R.hunt = R.hunt || { n: 0, got: 0, doneOn: '' }; return { word: HUNT_WORDS[h.n % HUNT_WORDS.length], got: h.got, waiting: h.doneOn === today, total: h.n }; } // waiting = today's word is finished
+export function huntAdd(S, letters, today) { const R = S.race, h = huntAt(R, today); if (h.waiting || !letters) return null; R.hunt.got = Math.min(h.word.length, R.hunt.got + letters); if (R.hunt.got < h.word.length) return { word: h.word, got: R.hunt.got }; const pay = 40 + 10 * Math.min(6, R.hunt.n); S.inv.crystal += pay; R.hunt = { n: R.hunt.n + 1, got: 0, doneOn: today }; return { word: h.word, got: h.word.length, done: true, pay }; }
