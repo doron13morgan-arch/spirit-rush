@@ -407,7 +407,7 @@ const app = {
         <button class="row" data-act="story"><span><strong>The story</strong><small>How the Spirit World got broken</small></span><em>Open</em></button>
         <button class="row" data-act="switch"><span><strong>Switch character</strong><small>Keeps your island and progress</small></span><em>${CHARACTERS[this.state.char].name}</em></button>
         <button class="row" data-act="erase"><span><strong>Erase save</strong><small>Start over from the title screen</small></span><em>Asks first</em></button></div>
-        <h3>About this build</h3><p>Build 0.50. ${(window.__artFails || []).length ? 'Art that failed to load on this device: ' + window.__artFails.join(', ') + '.' : 'All art asked for so far has loaded on this device.'} Characters, tiles, crops, scenery, effects and the Yin-Yang artwork are MKYŌ's own art. The race uses MKYŌ's Rush and Course sheets; the earlier battle paintings are kept but unused; the attack and standoff clips were animated from those paintings with Higgsfield as 480p drafts. Companions, decorations and all sounds are temporary stand-ins made in code. Music, online play and purchases are not in this build. Progress is saved in this browser only.</p>`,
+        <h3>About this build</h3><p>Build 0.51. Music and sound are temporary, made in the browser. ${(window.__artFails || []).length ? 'Art that failed to load on this device: ' + window.__artFails.join(', ') + '.' : 'All art asked for so far has loaded on this device.'} Characters, tiles, crops, scenery, effects and the Yin-Yang artwork are MKYŌ's own art. The race uses MKYŌ's Rush and Course sheets; the earlier battle paintings are kept but unused; the attack and standoff clips were animated from those paintings with Higgsfield as 480p drafts. Companions, decorations and all sounds are temporary stand-ins made in code. Music, online play and purchases are not in this build. Progress is saved in this browser only.</p>`,
       actions: [{ label: 'Close' }],
       onOpen: root => {
         root.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => { st[b.dataset.set] = !st[b.dataset.set]; this.applySettings(); this.save(); sfx.tap(); this.openSettings(); }));
@@ -434,7 +434,7 @@ function boot(restored) {
   if (saveTrouble) app.notify.push({ type: 'warning', title: 'Not saved', description: 'This browser is not storing progress.', duration: 2000 });
   app.applySettings();
   $('hud-seed-pill').prepend(tileIcon('seed', 18)); $('hud-crystal-pill').prepend(tileIcon('crystal', 18));
-  $('tt-start').textContent = app.state.char ? 'Continue' : 'Play'; $('op-ver').textContent = 'Build 0.50';
+  $('tt-start').textContent = app.state.char ? 'Continue' : 'Play'; $('op-ver').textContent = 'Build 0.51';
 
   document.addEventListener('pointerdown', unlockAudio, { passive: true });
   $('tt-start').addEventListener('click', () => { sfx.tap(); if (app.state.char) { app.show('home'); app.nextStory(); } else app.show('select'); }); // first time: the story, then pick a guardian

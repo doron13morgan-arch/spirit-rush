@@ -1,7 +1,8 @@
 // Homestead: the player's floating island. Crops grow on real time, including while away.
 // TEMPORARY ART: island, buildings, crops and companions are drawn in code.
 import { COLORS, CROPS, BUILDINGS, PLOTS_BY_HOUSE, RECIPES, CHARACTERS, cropDef, CROP_CELL } from './config.js';
-import { Tweens, Particles, ease, roundRect, drawActor, playClip, drawLayer, drawCell, speech, INK } from './art.js';
+import { Tweens, Particles, ease, roundRect, drawActor, playClip, drawLayer, drawCell, speech, INK, art, ready } from './art.js';
+import { RACERS, drawRacerCell } from './racers.js';
 import { sfx, buzz } from './audio.js';
 
 const PLOT_POS = [[125, 352], [195, 352], [265, 352], [125, 398], [195, 398], [265, 398]];
@@ -13,6 +14,8 @@ const LINES = {
   panther: ['All according to plan.', 'Do not touch my berries.', 'I meant to do that.', 'Hm. Acceptable.'],
   oni: ['Is it lunch yet?', 'I did not burn it. Much.', 'WATCH THIS.', 'Mine!'],
 };
+const HOME_LINES = { panther: ['I am supervising.', 'The fruit is mine. Technically.', 'Water them properly.'], oni: ['RACE ME!', 'Is the bun ready?', 'I am helping!'], saint: ['Nice garden.', 'I was here first.', 'The tree likes you.'], kuku: ['Zzz... oh. Hi.', 'Five more minutes.', 'The bench is warm.'] };
+const CROP_ROW = { cloud: 0, thunder: 4, pepper: 8 }, SEED_ART = { cloud: 'wheatSeeds', thunder: 'berrySeeds', pepper: 'pepperSeeds' };
 const fmt = ms => { const s = Math.ceil(ms / 1000); return s >= 3600 ? Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm' : s >= 60 ? Math.floor(s / 60) + 'm ' + (s % 60) + 's' : s + 's'; };
 
 export class Home {
@@ -57,6 +60,8 @@ export class Home {
     const b = this.canvas.getBoundingClientRect();
     const x = (e.clientX - b.left - this.ox) / this.k, y = (e.clientY - b.top - this.oy) / this.k;
     for (let i = 0; i < 6; i++) { const [px, py] = PLOT_POS[i]; if (Math.abs(x - px) < 28 && Math.abs(y - py) < 20) return this.tapPlot(i); }
+    for (const sp of this.spirits || []) if (Math.abs(x - sp.x) < sp.h * 0.5 && y > sp.y - sp.h && y < sp.y + 6) { sfx.tap(); const L = HOME_LINES[sp.id]; this.bubble = { text: L[Math.floor(Math.random() * L.length)], until: performance.now() + 1900, x: sp.x, y: sp.y - sp.h - 8 }; return; }
+    if (Math.abs(x - 52) < 36 && y > 196 && y < 274) { sfx.tap(); return this.app.startRivalry(); }
     for (const id in SPOT) { const [bx, by] = SPOT[id]; if (Math.abs(x - bx) < 38 && y > by - 62 && y < by + 14) return this.openBuilding(id); }
     if (Math.abs(x - this.actor.x) < 40 && y > this.actor.y - 100 && y < this.actor.y + 8) { playClip(this.actor, Math.random() < 0.5 ? 'laugh' : 'smug'); this.say(LINES[this.app.state.char][Math.floor(Math.random() * 4)]); sfx.tap(); }
   }
@@ -100,10 +105,10 @@ export class Home {
     // never a dead end: with no seed, no wheat and nothing growing, Kuku hands over one starter seed
     if (s.inv.seed < 1 && s.inv.cloud < 1 && !s.plots.some(p => p)) { s.inv.seed = 1; this.app.save(); this.app.refreshHud(); this.say('Kuku found a seed.'); }
     const open = Object.keys(CROPS).filter(id => this.cropOpen(id));
-    const card = id => { const c = CROPS[id], r = RECIPES[c.makes]; return `<div class="plot-card"><b>${c.name} · ${fmt(this.growMs(id))}</b>Harvest ${c.yield} → ${id === 'cloud' ? 'Bake' : 'Cook'} 1 ${r.name}<br>${r.effect}</div>`; };
-    const rows = open.length > 1 ? '<div class="rows">' + open.map(id => `<button class="row" data-crop="${id}" ${s.inv.seed < 1 ? 'aria-disabled="true"' : ''}><span><strong>${CROPS[id].name}</strong><small>${fmt(this.growMs(id))} · makes ${RECIPES[CROPS[id].makes].name}</small></span><em>1 seed</em></button>`).join('') + '</div>' : '';
+    const card = id => { const c = CROPS[id], r = RECIPES[c.makes]; return `<div class="plot-card has-pic"><img class="fi" src="assets/kf_${SEED_ART[id]}.webp" alt=""><b>${c.name} · ${fmt(this.growMs(id))}</b>Harvest ${c.yield} → ${id === 'cloud' ? 'Bake' : 'Cook'} 1 ${r.name}<br>${r.effect}</div>`; };
+    const rows = open.length > 1 ? '<div class="rows">' + open.map(id => `<button class="row" data-crop="${id}" ${s.inv.seed < 1 ? 'aria-disabled="true"' : ''}><img class="fi" src="assets/kf_${SEED_ART[id]}.webp" alt=""><span><strong>${CROPS[id].name}</strong><small>${fmt(this.growMs(id))} · 2 make a ${RECIPES[CROPS[id].makes].name}: ${RECIPES[CROPS[id].makes].effect.toLowerCase()}</small></span><em>1 seed</em></button>`).join('') + '</div>' : '';
     const have = s.inv.seed >= 1, kitchenNote = s.buildings.kitchen ? '' : '<p>The kitchen opens when you finish Level 3. Wheat keeps until then.</p>';
-    const cards = open.map(card).join('');
+    const cards = open.length > 1 ? '' : open.map(card).join(''); // several crops: the rows carry the picture, the time and what it becomes
     const actions = open.length > 1 ? [] : [{ label: have ? 'Plant wheat' : 'No seeds', primary: true, disabled: !have, keep: true, run: () => plant('cloud') }];
     if (!have) actions.push({ label: 'Race for a seed', primary: true, run: () => this.app.startRivalry() });
     actions.push({ label: 'Close' });
@@ -128,7 +133,7 @@ export class Home {
     const lvl = R.level || 0, canMake = k => Object.keys(RECIPES[k].needs).every(n => s.inv[n] >= RECIPES[k].needs[n]);
     const rows = Object.keys(RECIPES).map(k => { const q = RECIPES[k], crop = Object.keys(q.needs)[0], open = lvl >= q.after || s.meals[k] > 0 || canMake(k), on = R.snack === k && s.meals[k] > 0;
       const state = !open ? 'Finish Level ' + q.after : on ? 'Equipped ✓' : s.meals[k] ? 'Equip' : canMake(k) ? 'Make' : `Need 2 ${CROPS[crop].name}`;
-      return `<button class="row" data-snack="${k}" ${open ? '' : 'aria-disabled="true"'}><span><strong>${q.name}${s.meals[k] ? ' ×' + s.meals[k] : ''}</strong><small>${q.effect} · 2 ${CROPS[crop].name} (have ${s.inv[crop]})</small></span><em>${state}</em></button>`; }).join('');
+      return `<button class="row" data-snack="${k}" ${open ? '' : 'aria-disabled="true"'}><img class="fi" src="assets/kf_${k}.webp" alt=""><span><strong>${q.name}${s.meals[k] ? ' ×' + s.meals[k] : ''}</strong><small>${q.effect} · 2 ${CROPS[crop].name} (have ${s.inv[crop]})</small></span><em>${state}</em></button>`; }).join('');
     const eq = R.snack && s.meals[R.snack] > 0 ? RECIPES[R.snack] : null;
     const body = `<div class="plot-card"><b>${eq ? eq.name + ' is equipped' : 'No snack equipped'}</b>One snack rides with you each race. It is used up when you finish, and kept if you quit.${eq ? '<br>' + eq.effect + '.' : ''}</div><div class="rows">${rows}</div>`;
     const actions = []; if (eq) actions.push({ label: 'Race with it', primary: true, run: () => this.app.startRivalry() }); else if (!Object.keys(RECIPES).some(k => s.meals[k] > 0 || canMake(k))) actions.push({ label: 'Plant a seed', primary: true, keep: true, run: () => { const i = s.plots.findIndex((p, n) => !p && n < this.plotsOpen()); if (i >= 0) this.openPlant(i); else this.app.closeSheet(); } });
@@ -215,21 +220,23 @@ export class Home {
       ctx.strokeStyle = '#F2C14E'; ctx.lineWidth = 3; ctx.setLineDash([7, 6]); ctx.lineDashOffset = -now * 0.02 * calm; ctx.beginPath(); ctx.arc(x, y - 6, 36, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
       if (!f.wait) { ctx.save(); ctx.translate(x, y - 58 + bob); ctx.fillStyle = '#FBF6EA'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(-7, -30); ctx.lineTo(7, -30); ctx.lineTo(6, -12); ctx.lineTo(15, -13); ctx.lineTo(0, 6); ctx.lineTo(-15, -13); ctx.lineTo(-6, -12); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
     }
-    if (this.bubble && now < this.bubble.until) speech(ctx, Math.max(80, Math.min(310, a.x)), a.y - 122 - a.lift, this.bubble.text, 200);
+    if (this.bubble && now < this.bubble.until) { if (this.bubble.x != null) speech(ctx, Math.max(90, Math.min(300, this.bubble.x)), this.bubble.y, this.bubble.text, 170); else speech(ctx, Math.max(80, Math.min(310, a.x)), a.y - 122 - a.lift, this.bubble.text, 200); }
     ctx.restore();
     this.fxp.draw(ctx);
   }
 
+  // The garden: one painted meadow, the kit's buildings standing on it, the Spirit Tree growing with the road, and the other spirits at home.
+  kit(ctx, cell, x, y, size, alpha = 1) { const im = art('k_kit'); if (!ready(im)) return; const cs = im.naturalWidth / 4; ctx.globalAlpha = alpha; ctx.drawImage(im, (cell % 4) * cs, Math.floor(cell / 4) * cs, cs, cs, x - size / 2, y - size * 0.94, size, size); ctx.globalAlpha = 1; }
   drawFarm(ctx, now, calm) {
-    const sway = Math.sin(now * 0.0004) * 4 * calm;
-    drawLayer(ctx, 'farm1', 195 + sway, 196 + Math.sin(now * 0.0007) * 2 * calm, 400, 0.95);
-    const g = ctx.createRadialGradient(195, 360, 30, 195, 360, 230); g.addColorStop(0, 'rgba(203,222,170,.75)'); g.addColorStop(1, 'rgba(203,222,170,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(195, 360, 215, 105, 0, 0, Math.PI * 2); ctx.fill();
-    drawLayer(ctx, 'farm2', 195, 286, 400);
-    drawLayer(ctx, 'farm3', 195, 330, 400);
-    ctx.fillStyle = 'rgba(150,112,82,.22)'; roundRect(ctx, 86, 326, 218, 96, 22); ctx.fill();
+    const s = this.app.state, lv = s.race.level || 0;
+    drawLayer(ctx, 'k_garden', 195, 800, 410);
+    this.kit(ctx, lv >= 10 ? 15 : lv >= 6 ? 14 : lv >= 3 ? 13 : 12, 152, 264, 108); // stump, sapling, tree, bloom: Levels 3, 6 and 10
+    this.kit(ctx, 4, 52, 270, 80); this.kit(ctx, 5, 262, 266, 62); this.kit(ctx, 9, 340, 272, 50);
+    this.kit(ctx, 1, 92, 300, 78); this.kit(ctx, 2, 195, 300, 78); this.kit(ctx, 0, 298, 300, 78, s.buildings.kitchen ? 1 : 0.5);
+    const me = s.race.racer || s.char, others = Object.keys(RACERS).filter(id => id !== me), slots = [[340, 372, 54], [316, 452, 52], [112, 452, 52]]; this.spirits = [];
+    for (const id of others) { const at = id === 'kuku' ? [262, 250, 44] : slots.shift(); this.spirits.push({ id, x: at[0], y: at[1], h: at[2] }); ctx.fillStyle = 'rgba(22,22,26,.12)'; ctx.beginPath(); ctx.ellipse(at[0], at[1], at[2] * 0.3, 4, 0, 0, Math.PI * 2); ctx.fill(); drawRacerCell(ctx, art, ready, id, id === 'kuku' ? 'extra' : RACERS[id].anim.idle ? 'idle' : 'face', calm ? Math.floor(now / 166) % 8 : 0, at[0], at[1], at[2]); }
   }
-  drawFront(ctx) { drawLayer(ctx, 'farm4', 195, 462, 410); }
+  drawFront(ctx) {}
 
   drawBuilding(ctx, id, k, now) {
     const s = this.app.state, lv = s.buildings[id], [x, y] = SPOT[id], name = BUILDINGS[id].name.replace('Spirit ', '').replace('Elemental ', '');
@@ -248,24 +255,16 @@ export class Home {
     const pull = (this.pulls || []).find(h => h.i === i);
     const cell = (def, col, size, sx = 1, sy = 1, rot = 0, dx = 0, dy = 0) => { ctx.save(); ctx.translate(dx, 14 + dy); ctx.rotate(rot); ctx.scale(sx, sy); drawCell(ctx, 'crops', CROP_CELL, col, def.row, 0, 0, size, true); ctx.restore(); };
     const SIZE = 66;
+    const kc = (cellN, size, dy = 0, alpha = 1, rot = 0) => { const im = art('k_crops'); if (!ready(im)) return; const cs = im.naturalWidth / 4; ctx.save(); ctx.translate(0, 17 + dy); ctx.rotate(rot); ctx.globalAlpha = alpha; ctx.drawImage(im, (cellN % 4) * cs, Math.floor(cellN / 4) * cs, cs, cs, -size / 2, -size * 0.94, size, size); ctx.restore(); ctx.globalAlpha = 1; };
     ctx.save(); ctx.translate(x, y);
-    if (pull) {
-      // The harvest, in the order the brief sets out: squash, shake, the crop comes out, dirt, a held beat, the flight to the bag, empty soil.
-      const def = cropDef(pull.crop), t = now - pull.t0;
-      if (t >= HARVEST_MS || !def) this.pulls.splice(this.pulls.indexOf(pull), 1);
-      if (def) {
-        const ripeCol = def.stages[4], soilCol = def.stages[0], lift = def.pull === 'lift';
-        if (t < 150) cell(def, ripeCol, SIZE, 1 + 0.06 * (t / 150), 1 - 0.1 * (t / 150));
-        else if (t < 300) cell(def, ripeCol, SIZE, 1.04, 0.94, calm ? 0 : Math.sin((t - 150) * 0.085) * 0.07);
-        else {
-          ctx.globalAlpha = t > 1300 ? Math.min(1, (t - 1300) / 200) * 0.9 : 0.9; cell(def, soilCol, SIZE * 0.72); ctx.globalAlpha = 1;
-          if (t < 500) { const q = ease.out((t - 300) / 200); cell(def, def.pullCell, SIZE, 1, 1, lift ? 0 : -0.06 * q, 0, -(lift ? 10 : 16) * q); }
-          else if (t < 950) { if (!pull.dirt) { pull.dirt = true; this.fxp.burst(this.ox + x * this.k, this.oy + (y + 6) * this.k, '#8A6A4C', 9, 0.7); } const q = Math.min(1, (t - 500) / 200); cell(def, def.itemCell, 44 + 6 * ease.out(q), 1, 1, 0, 0, -22 - 6 * ease.out(q)); }
-          else if (t < 1300) { const q = ease.inOut((t - 950) / 350), tx = 372 - x, ty = 150 - y; ctx.globalAlpha = 1 - q * q; cell(def, def.itemCell, 50 - 22 * q, 1, 1, 0, tx * q, -28 + (ty + 28) * q - Math.sin(q * Math.PI) * 26); ctx.globalAlpha = 1; }
-        }
-      }
+    if (pull) { // the harvest: the soil stays, the picked crop lifts out and fades toward the pantry
+      const t = now - pull.t0, row = CROP_ROW[pull.crop] || 0;
+      if (t >= HARVEST_MS) this.pulls.splice(this.pulls.indexOf(pull), 1);
+      kc(12, 58);
+      if (t > 150 && !pull.dirt) { pull.dirt = true; this.fxp.burst(this.ox + x * this.k, this.oy + (y + 6) * this.k, '#8A6A4C', 9, 0.7); }
+      const q = ease.out(Math.min(1, t / 600)); kc(row + 3, 56 + 8 * q, -6 - 30 * q, t > 950 ? Math.max(0, 1 - (t - 950) / 450) : 1);
     } else if (!p || !open) {
-      ctx.globalAlpha = open ? 0.9 : 0.35; drawCell(ctx, 'crops', CROP_CELL, 1, 0, 0, 14, 48, true); ctx.globalAlpha = 1;
+      ctx.globalAlpha = open ? 0.9 : 0.35; kc(12, 58); ctx.globalAlpha = 1;
       if (open) { ctx.fillStyle = COLORS.paper; ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, -12, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.strokeStyle = this.app.accent; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-3.5, -12); ctx.lineTo(3.5, -12); ctx.moveTo(0, -15.5); ctx.lineTo(0, -8.5); ctx.stroke(); }
     } else {
       const def = cropDef(p.crop);
@@ -273,7 +272,7 @@ export class Home {
         const total = this.growMs(p.crop), g = Math.min(1, (Date.now() - p.at) / total), ripe = g >= 1;
         const stage = ripe ? 4 : g < 0.12 ? 0 : g < 0.4 ? 1 : g < 0.72 ? 2 : 3; // planted, sprouting, growing, mature, harvestable
         const sway = ripe && !calm ? Math.sin(now * 0.0026 + i * 1.7) * 0.045 : 0; // ready crops sway, nothing more
-        ctx.save(); ctx.scale(k, k); cell(def, def.stages[stage], SIZE, 1, 1, sway); ctx.restore();
+        ctx.save(); ctx.scale(k, k); const row = CROP_ROW[p.crop] || 0; if (g < 0.12) kc(13, 58); else kc(row + (ripe ? 2 : g < 0.5 ? 0 : 1), 64, 0, 1, sway); ctx.restore();
         if (!ripe) { ctx.lineCap = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(59,42,32,.28)'; ctx.beginPath(); ctx.moveTo(-13, 19); ctx.lineTo(13, 19); ctx.stroke(); ctx.strokeStyle = this.app.accent; ctx.beginPath(); ctx.moveTo(-13, 19); ctx.lineTo(-13 + 26 * g, 19); ctx.stroke(); } // the timer sits under the soil, clear of the leaves
       }
     }

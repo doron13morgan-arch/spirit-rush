@@ -616,11 +616,11 @@ body.big{font-size:18px}
     <button class="chain-btn" id="home-chain" aria-label="How mini games, seeds, crops and snacks feed the race"></button><button class="how" id="home-how" hidden><b>Garden</b> snacks boost your race · <b>Match</b> pays seeds · <b>Words</b> pay crystals<i>How it works ›</i></button><div class="play-alt"><span><small id="hc-sub">Level 1 · Home Island</small><b id="hc-name">First Sprout</b></span><span class="play-btns"><button class="btn" id="home-road">Road</button><button class="btn" id="nav-play">Mini games · win seeds</button></span><button class="btn invite" id="home-invite">Send to a friend</button></div>
   </div>
   <nav class="nav" aria-label="Main">
-    <button id="nav-home" class="is-here"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>Home</button>
-    <button id="nav-explore"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Games</button>
-    <button id="hud-today"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-3-5.3 3 1.1-6L3.4 9.4l6-.8z"/></svg><span id="today-label">Today</span></button>
-    <button id="nav-battle" class="nav-race" aria-label="Spirit Rush race"><svg viewBox="0 0 24 24"><path d="M5 21V4M5 5h12l-2.500 4 2.500 4H5"/></svg>Race<span class="duel-pips" id="duel-pips" hidden><i></i><i></i><i></i></span><small id="duel-sub" hidden></small></button>
-    <button id="nav-collection"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/></svg>Stash</button>
+    <button id="nav-home" class="is-here"><i class="ni" style="background-image:url(assets/kn_garden.webp)"></i>Garden</button>
+    <button id="nav-explore"><i class="ni" style="background-image:url(assets/kn_shrine.webp)"></i>Games</button>
+    <button id="hud-today"><i class="ni" style="background-image:url(assets/kn_rewards.webp)"></i><span id="today-label">Today</span></button>
+    <button id="nav-battle" class="nav-race" aria-label="Spirit Rush race"><i class="ni" style="background-image:url(assets/kn_race.webp)"></i>Race<span class="duel-pips" id="duel-pips" hidden><i></i><i></i><i></i></span><small id="duel-sub" hidden></small></button>
+    <button id="nav-collection"><i class="ni" style="background-image:url(assets/kn_pantry.webp)"></i>Stash</button>
   </nav>
 </section>
 
@@ -944,6 +944,36 @@ body.contrast{--bg:#D0D1D8;--dim:#3d3d45;--soft:#E9E9EF}
 </div>
 
 </div>
+<style>
+/* ===== build 0.51: painted controls and icons from the art kit, and a quieter home ===== */
+body #run-jump,body #run-dive,body #run-pause{background:transparent center/contain no-repeat!important;border:0!important;box-shadow:none!important;border-radius:50%}
+body #run-jump{background-image:url(assets/kb_jump.webp)!important}body #run-jump.is-down{background-image:url(assets/kb_jumpPressed.webp)!important}
+body #run-dive{background-image:url(assets/kb_slide.webp)!important}body #run-dive.is-down{background-image:url(assets/kb_slidePressed.webp)!important}
+body #run-dive[data-air="true"]{background-image:url(assets/kb_dive.webp)!important}body #run-dive[data-air="true"].is-down{background-image:url(assets/kb_divePressed.webp)!important}
+body #run-jump svg,body #run-jump span,body #run-dive svg,body #run-dive span,body #run-pause svg{display:none!important}
+body #run-pause{background-image:url(assets/kb_pause.webp)!important;width:48px;height:48px}
+body #run-jump.is-down,body #run-dive.is-down{transform:scale(.95)}
+body .run-btn.is-cue{filter:drop-shadow(0 0 10px #F3D34A) brightness(1.08)}
+body #run-rush{position:relative}body #run-rush svg{display:none}
+body #run-rush::before{content:"";position:absolute;inset:7px;border-radius:50%;background:url(assets/kb_ultimate.webp) center/108% no-repeat;opacity:.5;filter:grayscale(.7)}
+body #run-rush.is-ready::before{opacity:1;filter:none}
+body .run-item[data-fam]:not([data-fam=""])::after{content:"";width:30px;height:30px;left:-7px;top:-9px;border:0;background:center/contain no-repeat;border-radius:0}
+body .run-item[data-fam=go]:not([data-fam=""])::after{background-image:url(assets/kp_goBadge.webp)}body .run-item[data-fam=guard]:not([data-fam=""])::after{background-image:url(assets/kp_guardBadge.webp)}
+body .run-item[data-fam=strike]:not([data-fam=""])::after{background-image:url(assets/kp_strikeBadge.webp)}body .run-item[data-fam=trick]:not([data-fam=""])::after{background-image:url(assets/kp_trickBadge.webp)}
+.nav button .ni{display:block;width:34px;height:34px;background:center/contain no-repeat}
+body .nav button.is-here{background:#F3E2B8;color:var(--ink-primary,#38251D)}
+#home-chain,#home-how,#nav-play{display:none!important}
+body .play-alt{display:grid!important;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}body .play-alt .invite{margin:0!important}body .play-alt .play-btns{display:contents}
+body .play-alt .btn{flex:1 1 0!important;width:auto!important;min-width:0;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 10px;white-space:nowrap;font-size:14px}
+#home-road::before,#home-invite::before{content:"";flex:none;width:30px;height:30px;background:center/contain no-repeat}
+#home-road::before{background-image:url(assets/kn_map.webp)}#home-invite::before{background-image:url(assets/kn_friends.webp)}
+body .rl-tools .rl-coll{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.1;min-height:64px;height:auto;padding:5px 4px;border-radius:16px;background:#FFF6E5;color:var(--ink-primary,#38251D);border:2px solid rgba(56,37,29,.25);box-shadow:none;overflow:visible;font-size:12px}
+.rl-tools .rl-coll::before{content:"";width:30px;height:30px;background:center/contain no-repeat}
+#rl-friend::before{background-image:url(assets/kn_friends.webp)}#rl-items::before{background-image:url(assets/kn_rewards.webp)}#rl-trail::before{background-image:url(assets/kn_wardrobe.webp)}#rl-coll::before{background-image:url(assets/kn_collection.webp)}
+.row .fi{flex:none;width:46px;height:46px;object-fit:contain}.row .fi+span{flex:1}
+.plot-card.has-pic{position:relative;padding-left:64px;min-height:56px}.plot-card.has-pic .fi{position:absolute;left:8px;top:8px;width:46px;height:46px;object-fit:contain}
+.home-stage{background:#B9D38C}
+</style>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

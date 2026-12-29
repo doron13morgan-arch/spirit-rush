@@ -38,7 +38,7 @@ export class RaceLobby {
   items() {
     const R = this.app.state.race, lv = R.level || 0, fam = { go: 'GO ➤ on you', guard: 'GUARD ● around you', strike: 'STRIKE ✸ ahead of you', trick: 'TRICK ▼ behind you' };
     const rows = Object.keys(POWERS).sort((a, b) => POWERS[a].after - POWERS[b].after).map(id => { const p = POWERS[id], open = lv >= p.after - 1; return `<div class="pw ${open ? '' : 'is-locked'}" data-fam="${p.fam}"><img src="assets/ic_${id}.webp" alt=""><span><b>${p.verb} · ${p.name}</b>${p.tip}. <small>${fam[p.fam]}${open ? '' : ' · from Level ' + p.after}</small></span></div>`; }).join('');
-    this.app.sheet({ title: 'Power-ups', body: `<p>Run through a box to get one. Tap the item button to use it. With the slot full, a box pays 2 crystals instead.</p>${rows}<p>A red banner at the top warns you of a hit on its way and says what to press.</p>`, actions: [{ label: 'Got it', primary: true }] });
+    this.app.sheet({ title: 'Power-ups', body: `<p><b>Luck is only in the boxes.</b> Leaders draw more shields, last place draws more speed. Nobody gets hidden speed. Flow is the same rule for all four racers.</p>` + `<p>Run through a box to get one. Tap the item button to use it. With the slot full, a box pays 2 crystals instead.</p>${rows}<p>A red banner at the top warns you of a hit on its way and says what to press.</p>`, actions: [{ label: 'Got it', primary: true }] });
   }
   // the course for the next race: null = the road's next level, otherwise an open race on a course you have unlocked
   freeCourse() { const R = this.app.state.race; if (R.pick && courseOpen(R, R.pick)) return R.pick; return playLevel(R) ? null : (courseOpen(R, R.course) ? R.course : 'petal'); }
