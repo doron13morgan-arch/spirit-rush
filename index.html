@@ -29,14 +29,19 @@ html,body{margin:0;height:100%;overflow:hidden;background:#F2E8D0;overscroll-beh
   var f = document.getElementById('g'), safe = document.getElementById('safe'), mode = 'ui';
   function fit() {
     var cs = getComputedStyle(safe), l = parseFloat(cs.paddingLeft) || 0, t = parseFloat(cs.paddingTop) || 0, r = parseFloat(cs.paddingRight) || 0, b = parseFloat(cs.paddingBottom) || 0;
-    var w = window.innerWidth - l - r, h = window.innerHeight - t - b, phone = window.matchMedia('(pointer:coarse)').matches && Math.min(w, h) < 600;
+    var w = window.innerWidth, h = window.innerHeight, phone = window.matchMedia('(pointer:coarse)').matches && Math.min(w, h) < 600;
     var land = w > h, wantLand = mode === 'race', turn = phone && wantLand !== land;
+    // the frame always covers the whole screen; the game itself keeps its buttons clear of the notch and home bar
     f.style.width = (turn ? h : w) + 'px'; f.style.height = (turn ? w : h) + 'px';
-    f.style.transform = 'translate(' + l + 'px,' + t + 'px)' + (turn ? (wantLand ? ' translateX(' + w + 'px) rotate(90deg)' : ' translateY(' + h + 'px) rotate(-90deg)') : '');
-    document.body.style.background = document.documentElement.style.background = wantLand ? '#DCE9E4' : '#F2E8D0';
+    f.style.transform = turn ? (wantLand ? 'translateX(' + w + 'px) rotate(90deg)' : 'translateY(' + h + 'px) rotate(-90deg)') : 'none';
+    var ins = !turn ? [t, r, b, l] : wantLand ? [r, b, l, t] : [l, t, r, b]; // the screen's edges as the turned frame sees them
+    try { f.contentWindow.postMessage({ mkyoSafe: ins }, '*'); } catch (e) { /* frame not ready */ }
+    document.body.style.background = document.documentElement.style.background = wantLand ? '#1F2A2E' : '#F2E8D0';
   }
+  var timers = []; function refit() { fit(); timers.forEach(clearTimeout); timers = [60, 250, 600, 1200].map(function (ms) { return setTimeout(fit, ms); }); } // iOS reports the new size late after a turn
   window.addEventListener('message', function (e) { if (e.source !== f.contentWindow || !e.data || !e.data.mkyoMode) return; var m = e.data.mkyoMode === 'race' ? 'race' : 'ui'; if (m !== mode) { mode = m; fit(); } });
-  window.addEventListener('resize', fit); window.addEventListener('orientationchange', function () { setTimeout(fit, 250); });
+  window.addEventListener('resize', refit); window.addEventListener('orientationchange', refit); if (window.visualViewport) window.visualViewport.addEventListener('resize', refit);
+  f.addEventListener('load', refit);
   fit(); f.src = 'play.html' + (location.search ? location.search + '&shell=1' : '?shell=1') + location.hash;
 })();
 </script>
