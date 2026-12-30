@@ -53,7 +53,7 @@ export class RaceLobby {
   // Friend races by code: paste a friend's code to race their recorded run, or send your own.
   friend(fromResult) {
     const s = this.app.state, R = s.race, esc = t => String(t).replace(/[<>&"]/g, '');
-    const base = (R.shareUrl || '').trim() || (location.protocol === 'https:' && !/claude|anthropic/i.test(location.host) ? location.origin + location.pathname : ''), link = base && R.myCode ? base.replace(/#.*$/, '') + '#race=' + R.myCode : '';
+    const base = (R.shareUrl || '').trim() || (location.protocol === 'https:' && !/claude|anthropic/i.test(location.host) ? location.origin + location.pathname.replace(/play\.html$/, '') : ''), link = base && R.myCode ? base.replace(/#.*$/, '') + '#race=' + R.myCode : '';
     const mine = R.myCode ? `<div class="plot-card"><b>Your latest run</b><code class="fcode" id="fr-mine">${esc(R.myCode)}</code><span class="frow"><button class="btn" id="fr-copy">Copy code</button><button class="btn" id="fr-share">Send to a friend</button></span><small>Sends the game link and this code together.</small></div>` : '<div class="plot-card"><b>Your code</b>You get a code each time you finish a race. Run one and it appears here, ready to send.<span class="frow"><button class="btn btn--go" id="fr-first">Race now</button></span></div>';
     const saved = (R.friends || []).map((f, i) => `<button class="row" data-fr="${i}"><span><strong>${esc(f.name)} · ${courseOf(f.course).name}</strong><small>${RACERS[f.racer].name} · ${f.time.toFixed(1)} s · recorded run</small></span><em>${courseOpen(R, f.course) ? 'Race it' : courseNeed(courseOf(f.course))}</em></button>`).join('');
     this.app.sheet({ title: 'Race a friend', body: `<p>Finish a race to get your code. Send it. Your friend enters it here and races your <b>recorded run</b>, then sends theirs back.</p>
@@ -101,6 +101,7 @@ export class RaceLobby {
   open(view) {
     const s = this.app.state, R = s.race; this.close();
     this.view = view || (R.racer && isUnlocked(R, R.racer) ? R.racer : s.char) || 'panther';
+    try { if (window.parent !== window) window.parent.postMessage({ mkyoMode: 'ui' }, '*'); } catch (e) { /* no shell */ }
     $('run-result').hidden = true; $('run-paused').hidden = true; $('run-turn').hidden = true; $('run-lobby').hidden = false; $('screen-run').classList.remove('is-ended');
     $('rl-diff').innerHTML = Object.keys(DIFFICULTY).map(k => `<button role="radio" data-d="${k}" aria-checked="${R.difficulty === k}"><b>${DIFFICULTY[k].name}</b><small>${DIFFICULTY[k].mult === 1 ? 'crystals ×1' : 'crystals ×' + DIFFICULTY[k].mult}</small></button>`).join('');
     $('rl-diff').querySelectorAll('button').forEach(b => b.addEventListener('click', () => { sfx.tap(); R.difficulty = b.dataset.d; this.app.save(); this.open(this.view); }));

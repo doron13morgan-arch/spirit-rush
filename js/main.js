@@ -6,7 +6,10 @@ import { decodeRun } from './friend.js';
 import { CHARACTERS, LEVELS, DUEL, RIVALRY, KITS, TILE_ORDER, fiveKinds, DUEL_ENABLED, TILES, CROPS, DECOR, COMPANIONS, RECIPES, QUESTS, STREAK, DAILY } from './config.js';
 import { makeRng } from './board.js';
 import { loadSave, storeSave, wipeSave, freshSave, saveTrouble } from './save.js';
-import { sfx, unlockAudio, setSound, setHaptics } from './audio.js';
+import { sfx, unlockAudio, setSound, setHaptics, startMusic, stopMusic, playing } from './audio.js';
+export const SHELL = window.parent !== window && /[?&]shell=1/.test(location.search);
+export function setMode(m) { if (SHELL) try { window.parent.postMessage({ mkyoMode: m }, '*'); } catch (e) { /* no shell */ } }
+function musicFor(id) { if (id === null) return; if (id === 'off') { stopMusic(); return; } if (playing() !== id) startMusic(id); }
 import { tileIcon } from './art.js';
 import { Puzzle } from './puzzle.js';
 import { Home } from './home.js';
@@ -49,7 +52,7 @@ const app = {
 
   show(name) {
     if (this.screen !== name && this.notify) this.notify.clear(); // waiting notices are stale on a new screen
-    if (this.screen !== name) logEvent('screen', { name }); this.screen = name;
+    if (this.screen !== name) logEvent('screen', { name }); this.screen = name; if (name !== 'run') setMode('ui'); musicFor(name === 'home' ? 'garden' : 'off');
     for (const s of SCREENS) $('screen-' + s).hidden = s !== name;
     if (name !== 'home' && this.tourEnd) this.tourEnd(true);
     if (name === 'home') { this.puzzle.stop(); this.home.start(); this.rollDay(); this.refreshHud(); if ((this.state.race.level || 0) >= 1 && !(this.state.race.steps || {}).tour) setTimeout(() => { if (this.screen === 'home' && $('sheet').hidden && $('pager').hidden) this.tourStart(); }, 900); if (this.state.gift && (this.tut.t.completed || this.tut.t.skipped) && !this.storyDue()) this.openGift(); } else this.home.stop();
@@ -536,7 +539,7 @@ const app = {
         <button class="row" data-act="name"><span><strong>Your name</strong><small>Shown on the leaderboard and on codes you send</small></span><em>${this.state.race.name || 'Set'}</em></button>
         <button class="row" data-act="playlog"><span><strong>Play log</strong><small>Kept on this device only. Share it if you are helping test.</small></span><em>Open</em></button>
         <button class="row" data-act="erase"><span><strong>Erase save</strong><small>Start over from the title screen</small></span><em>Asks first</em></button></div>
-        <h3>About this build</h3><p>Build 0.66. Music and sound are temporary, made in the browser. ${(window.__artFails || []).length ? 'Art that failed to load on this device: ' + window.__artFails.join(', ') + '.' : 'All art asked for so far has loaded on this device.'} Characters, tiles, crops, scenery, effects and the Yin-Yang artwork are MKYŌ's own art. The race uses MKYŌ's Rush and Course sheets; the earlier battle paintings are kept but unused; the attack and standoff clips were animated from those paintings with Higgsfield as 480p drafts. Companions, decorations and all sounds are temporary stand-ins made in code. Music, online play and purchases are not in this build. Progress is saved in this browser only.</p>`,
+        <h3>About this build</h3><p>Build 0.67. The music is an original jazz loop made in the browser, a stand-in until recorded music exists. ${(window.__artFails || []).length ? 'Art that failed to load on this device: ' + window.__artFails.join(', ') + '.' : 'All art asked for so far has loaded on this device.'} Characters, tiles, crops, scenery, effects and the Yin-Yang artwork are MKYŌ's own art. The race uses MKYŌ's Rush and Course sheets; the earlier battle paintings are kept but unused; the attack and standoff clips were animated from those paintings with Higgsfield as 480p drafts. Companions, decorations and all sounds are temporary stand-ins made in code. Music, online play and purchases are not in this build. Progress is saved in this browser only.</p>`,
       actions: [{ label: 'Close' }],
       onOpen: root => {
         root.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => { st[b.dataset.set] = !st[b.dataset.set]; this.applySettings(); this.save(); sfx.tap(); this.openSettings(); }));
@@ -557,7 +560,7 @@ const app = {
   },
 };
 
-const BUILD = '0.66';
+const BUILD = '0.67';
 function boot(restored) {
   app.state = loadSave(restored); logEvent('session', { build: BUILD, w: innerWidth, h: innerHeight, dpr: +(devicePixelRatio || 1).toFixed(1), level: (app.state.race || {}).level || 0, standalone: !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) });
   for (const id in CHARACTERS) { const im = new Image(); im.src = CHARACTERS[id].img; app.img[id] = im; const at = new Image(), load = () => { if (!at.src) at.src = 'assets/' + id + '-atlas.webp'; }; app.atlas[id] = at; if (app.state.char === id) load(); else setTimeout(load, 2500); } // your own spirit's sheet first; the other one (about 1 MB) follows once the title is up
@@ -567,9 +570,9 @@ function boot(restored) {
   if (saveTrouble) app.notify.push({ type: 'warning', title: 'Not saved', description: 'This browser is not storing progress.', duration: 2000 });
   app.applySettings();
   $('hud-seed-pill').prepend(tileIcon('seed', 18)); $('hud-crystal-pill').prepend(tileIcon('crystal', 18));
-  $('tt-start').textContent = app.state.char ? 'Continue' : 'Play'; $('op-ver').textContent = 'Build 0.66';
+  $('tt-start').textContent = app.state.char ? 'Continue' : 'Play'; $('op-ver').textContent = 'Build 0.67';
 
-  document.addEventListener('pointerdown', unlockAudio, { passive: true });
+  document.addEventListener('pointerdown', () => { unlockAudio(); if (app.screen === 'home' && !playing()) startMusic('garden'); }, { passive: true });
   $('tt-start').addEventListener('click', () => { sfx.tap(); if (app.state.char && app.state.race.taught) { app.show('home'); app.nextStory(); } else { app.peachReset(); app.show('select'); } });
   $('tt-how').addEventListener('click', () => { sfx.tap(); if (app.state.char && app.state.race.taught) app.openHelp(); else { app.peachReset(); app.show('select'); } });
   $('hud-help').addEventListener('click', () => { sfx.tap(); app.openHelp(); });

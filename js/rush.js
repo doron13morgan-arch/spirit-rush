@@ -233,7 +233,7 @@ export class RivalRun {
   slope(x) { return (this.ground(x + 6) - this.ground(x - 6)) / 12; }
 
   // ---------- orientation ----------
-  needsTurn() { return !this.upright && !this.app.state.settings.raceUpright && window.innerHeight > window.innerWidth && window.matchMedia('(pointer:coarse)').matches; }
+  needsTurn() { return !(window.parent !== window && /[?&]shell=1/.test(location.search)) && !this.upright && !this.app.state.settings.raceUpright && window.innerHeight > window.innerWidth && window.matchMedia('(pointer:coarse)').matches; }
   turned() {
     if (this.app.screen !== 'run') return; const gate = $('run-turn');
     if (this.waiting && !this.needsTurn()) { this.waiting = false; gate.hidden = true; this.begin(this.startOpts || {}); }
@@ -243,6 +243,7 @@ export class RivalRun {
   start(opts) {
     opts = opts || {}; if (!opts.teach && !opts.ghost && !opts.auto && !this.app.state.race.taught) opts = { teach: true };
     if (!opts.practice) this.app.peachPractice = false; // nobody meets the full course before the opening lesson
+    try { if (window.parent !== window) window.parent.postMessage({ mkyoMode: 'race' }, '*'); } catch (e) { /* no shell */ }
     this.startOpts = opts; this.logged = false; $('run-result').hidden = true; $('run-paused').hidden = true; { const mo = $('res-moment'), rc = $('run-result').querySelector('.run-card'); if (mo) mo.hidden = true; if (rc) rc.hidden = false; }
     if (this.needsTurn()) { this.waiting = true; this.running = false; $('run-turn').hidden = false; try { const el = document.documentElement; if (el.requestFullscreen) el.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); } catch (e) { /* not supported here */ } return; }
     $('run-turn').hidden = true; this.waiting = false; this.heldForTurn = false; this.begin(this.startOpts);
