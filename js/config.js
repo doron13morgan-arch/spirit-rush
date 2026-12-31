@@ -95,17 +95,17 @@ export const RECIPES = {
   skewer: { name: 'Pepper Skewer', needs: { pepper: 2 }, effect: 'Your first Dash lasts 1s longer', race: true, after: 5 },
 };
 
-export const DECOR = {
-  lantern: { name: 'Paper Lantern', cost: 60 },
-  arch: { name: 'Torii Arch', cost: 140 },
-  pond: { name: 'Koi Pond', cost: 110 },
-  guardian: { name: 'Stone Guardian', cost: 90 },
-  banner: { name: 'MKYŌ Banner', cost: 70 },
+export const DECOR = { // ids stay as they were so nobody loses a purchase; each one is now a painted piece from the garden kit
+  lantern: { name: 'Garden Lantern', cost: 60, cell: 9, what: 'Glows beside the Spirit Tree' },
+  arch: { name: 'Golden Torii', cost: 140, cell: -1, what: 'A shining gate by your plots' },
+  pond: { name: 'Sacred Rock', cost: 110, cell: 6, what: 'A mossy stone tied with rope' },
+  guardian: { name: 'Stone Guardian', cost: 90, cell: 3, what: 'A carved stone that watches the garden' },
+  banner: { name: 'Picnic Basket', cost: 70, cell: 8, what: 'Snacks for the spirits' },
 };
 
 export const COMPANIONS = {
-  mochi: { name: 'Mochi', what: 'A sleepy cloud. Waters the garden, so crops grow 25% faster.', from: 'Clear level 3' },
-  pip: { name: 'Pip', what: 'A tiny mushroom with enormous feet. Brings 2 extra seeds after every win.', from: 'Clear level 6' },
+  mochi: { name: 'Mochi', what: 'A sleepy mochi spirit. Crops grow 25% faster.', from: 'Clear level 3' },
+  pip: { name: 'Pip', what: 'A tiny mushroom with big feet. 2 extra seeds after every win.', from: 'Clear level 6' },
 };
 
 export const REGIONS = [

@@ -48,10 +48,10 @@ export class Home {
     // Rows, top to bottom: the gate, tree and bench; the three buildings; two rows of plots; then you and the other spirits.
     // A tall screen spreads the rows out so nothing sits on top of anything else; a short one draws everything a little smaller.
     const band = Math.max(300, Math.min(470, this.H / this.k)), c = 300, u = L.u = Math.max(0.7, Math.min(1.05, band / 370)), xs = L.xs = Math.max(1, Math.min(1.5, this.W / this.k / 346));
-    L.tree = c - 0.175 * band; L.bld = c + 0.02 * band; L.p1 = c + 0.15 * band; L.p2 = c + 0.245 * band; L.comp = c + 0.485 * band; L.gx = 195 - 133 * xs; L.bx = 195 + 131 * xs;
+    L.tree = c - 0.175 * band; L.bld = c + 0.02 * band; L.p1 = c + 0.15 * band; L.p2 = c + 0.245 * band; L.comp = c + 0.452 * band; const half = L.half = this.W / this.k / 2; L.ex = half - 30 * u; L.gx = 195 - Math.min(133 * xs, half - 46 * u); L.bx = 195 + Math.min(131 * xs, half - 36 * u); // nothing stands closer to an edge than its own half width
     const px = [195 - 86 * u * xs, 195, 195 + 86 * u * xs]; for (let i = 0; i < 6; i++) { PLOT_POS[i][0] = px[i % 3]; PLOT_POS[i][1] = i < 3 ? L.p1 : L.p2; }
     SPOT.house[0] = 195 - 112 * u * xs; SPOT.shrine[0] = 195; SPOT.kitchen[0] = 195 + 112 * u * xs; for (const id in SPOT) SPOT[id][1] = L.bld;
-    HOME_AT[0] = 195 - 131 * xs; HOME_AT[1] = L.comp; this.actor.x = HOME_AT[0]; this.actor.y = HOME_AT[1];
+    HOME_AT[0] = 195 - Math.min(126 * xs, L.half - 38 * u); HOME_AT[1] = L.comp; this.actor.x = HOME_AT[0]; this.actor.y = HOME_AT[1];
   }
 
   // ---------- rules ----------
@@ -210,11 +210,12 @@ export class Home {
     ctx.save(); ctx.translate(this.ox, this.oy); ctx.scale(this.k, this.k);
     this.drawFarm(ctx, now, calm);
     const pop = id => { const t = this.pop[id]; if (!t) return 1; const p = (now - t) / 500; if (p >= 1) { delete this.pop[id]; return 1; } return 0.6 + ease.spring(p) * 0.4; };
-    for (const d of ['banner', 'arch', 'lantern', 'guardian', 'pond']) if (s.decor[d]) this.drawDecor(ctx, d, now);
+    for (const d of ['lantern', 'guardian', 'pond', 'arch']) if (s.decor[d]) this.drawDecor(ctx, d, now);
     this.drawBuilding(ctx, 'shrine', pop('shrine'), now);
     this.drawBuilding(ctx, 'house', pop('house'), now);
     this.drawBuilding(ctx, 'kitchen', pop('kitchen'), now);
     for (let i = 0; i < 6; i++) this.drawPlot(ctx, i, now, pop(i));
+    if (s.decor.banner) this.drawDecor(ctx, 'banner', now);
     if (s.companions.pip) this.drawPip(ctx, now, calm);
     const a = this.actor, t = now * 0.0025;
     ctx.fillStyle = 'rgba(22,22,26,.14)'; ctx.beginPath(); ctx.ellipse(a.x, a.y, 28 - a.lift * 0.5, 5, 0, 0, Math.PI * 2); ctx.fill();
@@ -242,7 +243,7 @@ export class Home {
     this.kit(ctx, lv >= 10 ? 15 : lv >= 6 ? 14 : lv >= 3 ? 13 : 12, 195, L.tree + 4, 110 * u); // stump, sapling, tree, bloom: Levels 3, 6 and 10
     this.kit(ctx, 4, L.gx, L.tree + 6 - hop('gate'), 86 * u); this.kit(ctx, 5, L.bx, L.tree + 2, 64 * u);
     this.kit(ctx, 1, SPOT.house[0], L.bld - hop('b_house'), 80 * u); this.kit(ctx, 2, SPOT.shrine[0], L.bld - hop('b_shrine'), 80 * u, s.buildings.shrine ? 1 : 0.55); this.kit(ctx, 0, SPOT.kitchen[0], L.bld - hop('b_kitchen'), 80 * u, s.buildings.kitchen ? 1 : 0.55);
-    const me = s.race.racer || s.char, others = Object.keys(RACERS).filter(id => id !== me), slots = [[195 + 127 * L.xs, L.comp, 50 * u], [195 + 62 * L.xs, L.comp, 50 * u], [195 - 40 * L.xs, L.comp, 50 * u]]; this.spirits = [];
+    const me = s.race.racer || s.char, others = Object.keys(RACERS).filter(id => id !== me), sx1 = Math.min(124 * L.xs, L.half - 34 * u), slots = [[195 + sx1, L.comp, 50 * u], [195 + sx1 - 62 * L.xs, L.comp, 50 * u], [L.bx - 40 * u, L.tree + 2, 44 * u]]; this.spirits = [];
     for (const id of others) { const at = id === 'kuku' ? [L.bx, L.tree - 14 * u, 44 * u] : slots.shift(), up = hop('sp_' + id); this.spirits.push({ id, x: at[0], y: at[1], h: at[2] }); ctx.fillStyle = 'rgba(22,22,26,.12)'; ctx.beginPath(); ctx.ellipse(at[0], at[1], at[2] * 0.3, 4, 0, 0, Math.PI * 2); ctx.fill(); drawRacerCell(ctx, art, ready, id, id === 'kuku' ? 'extra' : RACERS[id].anim.idle ? 'idle' : 'face', calm ? Math.floor(now / 166) % 8 : 0, at[0], at[1] - up, at[2]); }
   }
   drawFront(ctx) {}
@@ -288,23 +289,21 @@ export class Home {
     ctx.restore();
   }
 
+  // Decorations and Mochi are painted pieces from the garden kit. Each has its own spot between the rows, inside the frame at every size.
+  decorAt(id) { const u = L.u, mid = (L.p1 + L.p2) / 2 + 12 * u; return { lantern: [195 - 68 * L.xs, L.tree + 4, 54 * u, 9], guardian: [195 + 68 * L.xs, L.tree + 4, 50 * u, 3], pond: [195 - L.ex, mid, 52 * u, 6], arch: [195 + L.ex, mid, 58 * u, -1], banner: [195 - 6 * L.xs, L.comp + 2, 42 * u, 8] }[id]; }
   drawDecor(ctx, id, now) {
-    ctx.save(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
-    if (id === 'lantern') { ctx.translate(195 - 165 * L.xs, L.p1 + 8); ctx.fillStyle = '#5b4a5e'; ctx.fillRect(-2, -34, 4, 34); ctx.strokeRect(-2, -34, 4, 34); ctx.fillStyle = COLORS.ochre; ctx.globalAlpha = 0.3 + 0.15 * Math.sin(now * 0.005); ctx.beginPath(); ctx.arc(0, -42, 15, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; roundRect(ctx, -7, -50, 14, 17, 4); ctx.fill(); ctx.stroke(); }
-    else if (id === 'arch') { ctx.translate(195 + 151 * L.xs, L.p1 + 6); ctx.fillStyle = this.app.accent; ctx.fillRect(-16, -40, 5, 40); ctx.strokeRect(-16, -40, 5, 40); ctx.fillRect(11, -40, 5, 40); ctx.strokeRect(11, -40, 5, 40); roundRect(ctx, -23, -47, 46, 8, 3); ctx.fill(); ctx.stroke(); }
-    else if (id === 'pond') { ctx.translate(195 + 147 * L.xs, L.p2 + 8); ctx.fillStyle = COLORS.cyan; ctx.beginPath(); ctx.ellipse(0, 0, 24, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = COLORS.ember; const a = now * 0.0012; ctx.beginPath(); ctx.ellipse(Math.cos(a) * 12, Math.sin(a) * 4, 4, 2, a + 1.57, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = COLORS.paper; ctx.beginPath(); ctx.ellipse(Math.cos(a + 3) * 12, Math.sin(a + 3) * 4, 4, 2, a + 4.7, 0, Math.PI * 2); ctx.fill(); }
-    else if (id === 'guardian') { ctx.translate(195 + 70 * L.xs, L.tree + 2); ctx.fillStyle = '#9a96a8'; roundRect(ctx, -11, -20, 22, 20, 5); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0, -28, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = INK; ctx.fillRect(-5, -30, 3, 3); ctx.fillRect(2, -30, 3, 3); }
-    else if (id === 'banner') { ctx.translate(195 - 74 * L.xs, L.tree + 2); ctx.fillStyle = '#5b4a5e'; ctx.fillRect(-2, -56, 4, 56); ctx.strokeRect(-2, -56, 4, 56); const w = Math.sin(now * 0.003) * 3; ctx.fillStyle = this.app.accent; ctx.beginPath(); ctx.moveTo(2, -54); ctx.quadraticCurveTo(14, -52 + w, 26, -54); ctx.lineTo(26, -26); ctx.quadraticCurveTo(14, -24 + w, 2, -26); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = COLORS.paper; ctx.font = '700 15px "Fredoka", "Arial Rounded MT Bold", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('ō', 14, -35); }
-    ctx.restore();
+    const at = this.decorAt(id); if (!at) return; const [x, y, size, cell] = at, t = this.pop['d_' + id], k = t ? (p => p >= 1 ? 1 : 0.6 + ease.spring(p) * 0.4)((now - t) / 500) : 1;
+    ctx.fillStyle = 'rgba(22,22,26,.12)'; ctx.beginPath(); ctx.ellipse(x, y - 2, size * 0.3, 4, 0, 0, Math.PI * 2); ctx.fill();
+    if (id === 'lantern' && !this.app.state.settings.reduceMotion) { const g = ctx.createRadialGradient(x, y - size * 0.55, 2, x, y - size * 0.55, size * 0.6); g.addColorStop(0, `rgba(255,214,120,${0.42 + 0.1 * Math.sin(now * 0.004)})`); g.addColorStop(1, 'rgba(255,214,120,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y - size * 0.55, size * 0.6, 0, Math.PI * 2); ctx.fill(); }
+    if (cell < 0) { const im = art('h_gate'); if (ready(im)) { const cs = im.naturalHeight, w = size * k; ctx.drawImage(im, 0, 0, cs, cs, x - w / 2, y - w * 0.9, w, w); } }
+    else this.kit(ctx, cell, x, y + size * (1 - k) * 0.1, size * k);
   }
 
-  drawMochi(ctx, now, calm) {
-    const x = 195 + Math.sin(now * 0.0005) * 70 * calm, y = L.tree - 118 * L.u + Math.sin(now * 0.0018) * 5 * calm;
-    ctx.save(); ctx.translate(x, y); ctx.fillStyle = COLORS.paper; ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(-13, 2, 10, Math.PI * 0.5, Math.PI * 1.5); ctx.arc(-3, -7, 11, Math.PI, Math.PI * 1.9); ctx.arc(11, -2, 10, Math.PI * 1.3, Math.PI * 0.5); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(-6, 0, 3, 0.1, Math.PI - 0.1); ctx.stroke(); ctx.beginPath(); ctx.arc(6, 0, 3, 0.1, Math.PI - 0.1); ctx.stroke();
-    ctx.fillStyle = COLORS.cyan; for (let i = 0; i < 3; i++) { const p = (now * 0.001 + i / 3) % 1; ctx.globalAlpha = 1 - p; ctx.beginPath(); ctx.arc(-8 + i * 8, 14 + p * 22, 2, 0, Math.PI * 2); ctx.fill(); }
-    ctx.restore(); ctx.globalAlpha = 1;
+  drawMochi(ctx, now, calm) { // the pink mochi spirit naps beside you and breathes
+    const im = art('fx_mochi'); if (!ready(im)) return; const u = L.u, x = HOME_AT[0] + 58 * L.xs, y = L.comp + 2, cs = im.naturalWidth / 4, b = calm ? Math.sin(now * 0.0022) : 0, w = 46 * u * (1 + b * 0.035), h = 46 * u * (1 - b * 0.05);
+    ctx.fillStyle = 'rgba(22,22,26,.12)'; ctx.beginPath(); ctx.ellipse(x, y - 1, 15 * u, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.drawImage(im, 3 * cs, 0, cs, cs, x - w / 2, y - h * 0.78, w, h);
+    if (calm) { ctx.fillStyle = '#FFF8E8'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.font = `700 ${Math.round(11 * u)}px Fredoka, Arial, sans-serif`; ctx.textAlign = 'center'; for (let i = 0; i < 2; i++) { const p = (now * 0.0005 + i * 0.5) % 1; ctx.globalAlpha = (1 - p) * 0.9; ctx.strokeText('z', x + (12 + p * 10) * u, y - (30 + p * 22) * u); ctx.fillText('z', x + (12 + p * 10) * u, y - (30 + p * 22) * u); } ctx.globalAlpha = 1; }
   }
 
   drawPip(ctx, now, calm) {

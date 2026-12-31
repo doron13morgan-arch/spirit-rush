@@ -477,10 +477,10 @@ const app = {
   openGames() {
     const s = this.state, wordsOpen = !!(s.word);
     this.sheet({ title: 'Mini games', body: `<p>Mini games win you <b>seeds</b>. Seeds grow <b>crops</b>. Two crops make a <b>snack</b>. A snack gives you a <b>boost in your next race</b>.</p>${this.chainHtml()}
-      <div class="rows"><button class="row" data-game="match"><span><strong>Shrine Match</strong><small>Match three. Every seed tile you clear is a seed.</small></span><em>Play</em></button>
-      <button class="row" data-game="words"><span><strong>Word Garden</strong><small>Spell words. Pays seeds, and 1 crystal a word for skins.</small></span><em>Play</em></button></div>
+      <div class="rows"><button class="row row--pic" data-game="match"><i class="th" style="background-image:url(assets/kn_shrine.webp);background-size:contain"></i><span><strong>Shrine Match</strong><small>Match three. Every seed tile you clear is a seed.</small></span><em class="pill pill--buy">Play</em></button>
+      <button class="row row--pic" data-game="words"><i class="th" style="background-image:url(assets/kn_story.webp);background-size:contain"></i><span><strong>Word Garden</strong><small>Spell words. Pays seeds, and 1 crystal a word for skins.</small></span><em class="pill pill--buy">Play</em></button><button class="row row--pic" data-game="levels"><i class="th" style="background-image:url(assets/kn_map.webp);background-size:contain"></i><span><strong>Match levels</strong><small>Pick any Shrine Match level you have opened.</small></span><em class="pill">Open</em></button></div>
       <div class="plot-card"><b>What each snack does in a race</b>Cloud Bun (2 Cloud Wheat): blocks one hit.<br>Storm Jam (2 Stormberry, from Level 4): start with 33% Spirit.<br>Pepper Skewer (2 Fire Pepper, from Level 5): your first Dash lasts longer.</div>`,
-      actions: [{ label: 'Close' }], onOpen: root => root.querySelectorAll('[data-game]').forEach(b => b.addEventListener('click', () => { sfx.tap(); if (b.dataset.game === 'words') this.startWords(); else this.startLevel(Math.min(this.state.cleared, LEVELS.length - 1)); })) });
+      actions: [{ label: 'Close' }], onOpen: root => root.querySelectorAll('[data-game]').forEach(b => b.addEventListener('click', () => { sfx.tap(); if (b.dataset.game === 'words') this.startWords(); else if (b.dataset.game === 'levels') this.openExplore(); else this.startLevel(Math.min(this.state.cleared, LEVELS.length - 1)); })) });
   },
   // one card that says what each part of the game pays into the race
   openHow() {
@@ -496,8 +496,10 @@ const app = {
   },
   openCollection() {
     const s = this.state;
-    const comp = Object.keys(COMPANIONS).map(id => { const c = COMPANIONS[id], has = s.companions[id]; return `<div class="row ${has ? 'is-on' : ''}"><span><strong>${c.name}</strong><small>${c.what}</small></span><em>${has ? 'Living here' : c.from}</em></div>`; }).join('');
-    const decor = Object.keys(DECOR).map(id => { const d = DECOR[id], st = s.decor[id]; return `<button class="row ${st ? 'is-on' : ''}" data-decor="${id}"><span><strong>${d.name}</strong><small>${st === undefined ? 'Decoration for your island' : st ? 'On your island' : 'In storage'}</small></span><em>${st === undefined ? d.cost + ' coins' : st ? 'Put away' : 'Place'}</em></button>`; }).join('');
+    const pipPic = '<svg class="th" viewBox="0 0 52 52" aria-hidden="true"><ellipse cx="18" cy="43" rx="9" ry="4.5" fill="#FBF6EA" stroke="#38251D" stroke-width="2.5"/><ellipse cx="35" cy="43" rx="9" ry="4.5" fill="#FBF6EA" stroke="#38251D" stroke-width="2.5"/><rect x="20" y="27" width="12" height="14" rx="4" fill="#FBF6EA" stroke="#38251D" stroke-width="2.5"/><path d="M10 28a16 13 0 0 1 32 0z" fill="#D9553A" stroke="#38251D" stroke-width="2.5"/><circle cx="20" cy="21" r="2.4" fill="#FBF6EA"/><circle cx="31" cy="19" r="2" fill="#FBF6EA"/></svg>';
+    const comp = Object.keys(COMPANIONS).map(id => { const c = COMPANIONS[id], has = s.companions[id]; return `<div class="row row--pic ${has ? 'is-have' : 'is-locked'}">${id === 'mochi' ? '<i class="th" style="background-image:url(assets/ic_mochi.webp);background-size:contain"></i>' : pipPic}<span><strong>${c.name}</strong><small>${c.what}</small></span><em>${has ? 'Lives here' : c.from}</em></div>`; }).join('');
+    const thumb = d => d.cell < 0 ? 'background-image:url(assets/h_gate.webp);background-size:200% 100%;background-position:0 0' : `background-position:${(d.cell % 4) * 33.333}% ${Math.floor(d.cell / 4) * 33.333}%`;
+    const decor = Object.keys(DECOR).map(id => { const d = DECOR[id], st = s.decor[id], poor = st === undefined && s.coins < d.cost; return `<button class="row row--pic ${st ? 'is-have' : ''}" data-decor="${id}"><i class="th th--kit" style="${thumb(d)}"></i><span><strong>${d.name}</strong><small>${st === undefined ? d.what : st ? 'In your garden' : 'Put away'}</small></span><em class="pill ${st === undefined ? (poor ? 'pill--no' : 'pill--buy') : ''}">${st === undefined ? `<i class="coin"></i>${d.cost}` : st ? 'Put away' : 'Place'}</em></button>`; }).join('');
     const crops = Object.keys(CROPS).map(id => { const c = CROPS[id]; return `<button class="row" data-sell="${id}" ${s.inv[id] ? '' : 'aria-disabled="true"'}><span><strong>${c.name}</strong><small>You have ${s.inv[id]}</small></span><em>Sell 1 for ${c.sell} coins</em></button>`; }).join('');
     const meals = Object.keys(RECIPES).filter(id => s.meals[id]).map(id => `${s.meals[id]} ${RECIPES[id].name}`).join(', ');
     this.sheet({
@@ -510,7 +512,8 @@ const app = {
         for (const type of TILE_ORDER) { const p = document.createElement('span'); p.title = TILES[type].name; p.append(tileIcon(type, 18), String(s.inv[type] || 0)); inv.append(p); }
         root.querySelectorAll('[data-decor]').forEach(b => b.addEventListener('click', () => {
           const id = b.dataset.decor, d = DECOR[id];
-          if (s.decor[id] === undefined) { if (s.coins < d.cost) { sfx.nope(); return; } s.coins -= d.cost; s.decor[id] = true; sfx.build(); } else { s.decor[id] = !s.decor[id]; sfx.tap(); }
+          if (s.decor[id] === undefined) { if (s.coins < d.cost) { sfx.nope(); b.classList.remove('is-shake'); void b.offsetWidth; b.classList.add('is-shake'); return; } s.coins -= d.cost; s.decor[id] = true; sfx.build(); } else { s.decor[id] = !s.decor[id]; sfx.tap(); }
+          if (s.decor[id]) this.home.pop['d_' + id] = performance.now();
           this.save(); this.refreshHud(); this.openCollection();
         }));
         root.querySelectorAll('[data-sell]').forEach(b => b.addEventListener('click', () => {
@@ -571,7 +574,7 @@ const app = {
   },
 };
 
-const BUILD = '0.80';
+const BUILD = '0.81';
 function boot(restored) {
   app.state = loadSave(restored); logEvent('session', { build: BUILD, w: innerWidth, h: innerHeight, dpr: +(devicePixelRatio || 1).toFixed(1), level: (app.state.race || {}).level || 0, standalone: !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) });
   for (const id in CHARACTERS) { const im = new Image(); im.src = CHARACTERS[id].img; app.img[id] = im; const at = new Image(), load = () => { if (!at.src) at.src = 'assets/' + id + '-atlas.webp'; }; app.atlas[id] = at; if (app.state.char === id) load(); else setTimeout(load, 2500); } // your own spirit's sheet first; the other one (about 1 MB) follows once the title is up
@@ -603,7 +606,7 @@ function boot(restored) {
     else app.show('home');
   }));
   $('nav-home').addEventListener('click', () => { sfx.tap(); app.home.walkTo(58, 392).then(() => { app.home.hop(); app.home.say('Home sweet floating home.'); }); });
-  $('nav-explore').addEventListener('click', () => { sfx.tap(); app.openExplore(); });
+  $('nav-explore').addEventListener('click', () => { sfx.tap(); app.openGames(); }); // the Games tab opens the two mini games, as the tour says
   $('nav-play').addEventListener('click', () => { sfx.tap(); app.openGames(); });
   $('home-invite').addEventListener('click', () => { sfx.tap(); app.invite(); });
   $('home-chain').addEventListener('click', () => { sfx.tap(); app.openGames(); });
