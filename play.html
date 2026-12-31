@@ -571,15 +571,15 @@ body.big{font-size:18px}
 .sel p{font-size:14px;color:var(--dim)}
 </style>
 <section class="screen" id="screen-select" hidden>
-  <h2 id="pe-q">Who gets the peach?</h2>
   <div class="pe-stage" id="pe-stage">
-    <i class="pe-tree" id="pe-tree" aria-hidden="true"></i><i class="pe-gate" id="pe-gate" aria-hidden="true"></i><i class="pe-bird" id="pe-bird" aria-hidden="true"></i>
-    <i id="pe-tug" role="img" aria-label="Pan Pan and Oni both pull on the golden peach while Saint sneaks up and Kuku sleeps"></i>
-    <i class="pe-spark" id="pe-spark" aria-hidden="true"></i>
-    <button class="pe-pick pe-pick--p" data-char="panther"><i aria-hidden="true">←</i><b>Pan Pan</b><small>Lightning</small></button>
-    <button class="pe-pick pe-pick--o" data-char="oni"><b>Oni</b><small>Fire</small><i aria-hidden="true">→</i></button>
+    <video id="pe-vid" muted playsinline webkit-playsinline preload="auto" poster="assets/wish_poster.webp" aria-label="A golden peach grows on the Spirit Tree. Pan Pan and Oni both want it. A bird takes it and flies to the gate."></video>
+    <img id="pe-still" src="assets/standoff.webp" alt="Pan Pan and Oni stare each other down" hidden>
+    <h2 id="pe-q">A golden peach.</h2>
+    <button class="pe-pick pe-pick--p" data-char="panther" hidden><b>Pan Pan</b><small>Lightning</small></button>
+    <button class="pe-pick pe-pick--o" data-char="oni" hidden><b>Oni</b><small>Fire</small></button>
+    <button class="pe-skip" id="pe-skip" type="button">Skip ›</button>
+    <p class="pe-cap" id="pe-cap" aria-live="polite"></p>
   </div>
-  <p class="pe-cap" id="pe-cap" aria-live="polite">Tap who you race as.</p>
 </section>
 
 <!-- ===== homestead ===== -->
@@ -1181,6 +1181,20 @@ body .nav button{min-width:0;padding-left:2px;padding-right:2px}
 /* build 0.67: the race lobby fits a short upright phone without scrolling */
 @media (orientation:portrait) and (max-height:720px){body .rl-hero{padding:4px 12px 4px 2px}body .rl-hero canvas{max-height:112px;width:auto;margin:0 auto}body .rl-id em{display:none}body .rl-id ul{font-size:13px;line-height:1.25}body .rl-face{width:40px;height:40px}body .rl-picks button{padding:3px 2px 5px}body .rl-tools .rl-coll{min-height:52px}body .rl-course-art{min-height:58px;padding:6px 10px}body .rl-wrap{gap:8px}}
 @media (orientation:portrait) and (max-height:640px){body .rl-hero canvas{max-height:84px}body .rl-tools .rl-coll img{width:26px;height:26px}body .rl-tools .rl-coll{min-height:46px}}
+
+/* build 0.69: the opening is the painted film, full screen, with the choice on the standoff picture */
+#screen-select{padding:0!important;gap:0;background:#1F1424}
+#screen-select .pe-stage{position:absolute;inset:0;max-width:none;width:100%;height:100%;display:block;overflow:hidden;cursor:default}
+#pe-vid,#pe-still{position:absolute;left:50%;top:50%;height:100%;width:auto;min-width:100%;aspect-ratio:9/16;transform:translate(-50%,-50%);object-fit:cover;display:block}
+@media (min-aspect-ratio:3/4){#pe-vid,#pe-still{min-width:0;object-fit:contain}}
+#pe-still[hidden],.pe-pick[hidden],.pe-skip[hidden]{display:none!important}
+#screen-select #pe-q{position:absolute;left:50%;top:calc(var(--sa-top, env(safe-area-inset-top, 0px)) + 14px);transform:translateX(-50%);margin:0;padding:8px 18px;min-height:0;width:max-content;max-width:92%;border-radius:999px;background:rgba(255,248,232,.94);box-shadow:0 3px 0 rgba(56,37,29,.28);font:700 clamp(20px,5.6vw,28px)/1.15 var(--font-display);color:var(--ink-primary);z-index:3}
+#screen-select .pe-cap{position:absolute;left:50%;bottom:calc(var(--sa-bottom, env(safe-area-inset-bottom, 0px)) + 14px);transform:translateX(-50%);margin:0;padding:7px 16px;min-height:0;width:max-content;max-width:92%;border-radius:999px;background:rgba(255,248,232,.94);font:700 15px/1.3 var(--font-body);color:var(--ink-primary);z-index:3}
+#screen-select .pe-cap:empty{display:none}
+#screen-select .pe-pick{position:absolute;left:50%!important;right:auto!important;bottom:auto;transform:translateX(-50%);width:min(70%,300px);min-height:60px;z-index:3;display:flex;gap:10px;justify-content:center;align-items:baseline;font:700 22px/1 var(--font-display)}
+#screen-select .pe-pick--p{top:39%}#screen-select .pe-pick--o{top:86%}
+#screen-select .pe-pick:active{transform:translateX(-50%) translateY(3px)}
+.pe-skip{position:absolute;right:12px;bottom:calc(var(--sa-bottom, env(safe-area-inset-bottom, 0px)) + 60px);z-index:3;padding:8px 14px;border-radius:999px;border:0;background:rgba(31,20,36,.55);color:#fff;font:700 14px/1 var(--font-body)}
 </style>
 <script type="module" src="js/main.js"></script>
 </body>
