@@ -131,7 +131,8 @@ export const DUEL_ENABLED = true;
 const RH = 62; // H: a racer's standing collider height in world units. Every race number below is written in H and seconds, from the Spirit Rush brief and its movement reference.
 export const RUSH = {
   // camera: player a quarter of the way in, feet at 74% of the height, a racer 12% of the screen
-  viewH: Math.round(RH / 0.215), minViewW: 380, camX: 0.31, groundAt: 0.77, bodyH: RH, bodyHalf: 13, slideH: 0.42,
+  viewH: Math.round(RH / 0.215), minViewW: 380, camX: 0.29, groundAt: 0.66, groundAtTall: 0.58, viewL: 844 * RH / 70, wideCap: 2.3, // brief: one fixed course width L on screen (a 70 px racer on an 844 px wide phone), your racer 29% across, the ground 66% down (58% upright)
+  bodyH: RH, bodyHalf: 13, slideH: 0.42,
   // movement (movement.mjs): 6.4 H/s, gravity 28 H/s², launch 10.5 H/s  ->  1.93H high, 4.8H long, 0.75 s
   speed: 6.9 * RH, // 8% quicker than build 0.39: reviews of the genre punish a sequel that feels slower
   accelSecs: 0.65, gravity: 28 * RH, jump: 10.5 * RH, hopCap: 5.8 * RH, maxFall: 16 * RH, springJump: 12.5 * RH, jump2: 8.6 * RH, slideSecs: 0.5, coyote: 0.1, buffer: 0.12,

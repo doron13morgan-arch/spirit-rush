@@ -889,8 +889,8 @@ body.contrast{--bg:#D0D1D8;--dim:#3d3d45;--soft:#E9E9EF}
   <div class="run-right"><button class="run-btn run-dive" id="run-dive" aria-label="Slide on the ground, dive in the air"><svg class="ic-slide" viewBox="0 0 48 32" aria-hidden="true"><path d="M5 23h38"/><path d="M10 17c6-5 20-5 28 0" /><circle cx="35" cy="12" r="4"/></svg><svg class="ic-dive" viewBox="0 0 48 32" aria-hidden="true"><path d="M10 5 34 24"/><path d="M34 12v12H22"/></svg><span id="run-dive-label">Slide</span></button><button class="run-btn run-jump" id="run-jump" aria-label="Jump"><svg viewBox="0 0 48 32" aria-hidden="true"><path d="M7 27c4-22 28-22 34 0"/><path d="M33 20l8 7 3-10"/></svg><span>Jump</span></button></div>
   <div class="run-over run-turn" id="run-turn" hidden><div class="run-card">
     <div class="turn-art" aria-hidden="true"><img src="assets/panther.webp" alt=""><span class="turn-phone"><i></i></span><img src="assets/oni.webp" alt=""></div>
-    <h2>Sideways or upright?</h2><em>You see more of the road sideways.</em><p>Turn your phone to race wide, or stay as you are. We only ask once.</p>
-    <div class="run-row"><button class="btn" id="run-turn-back">Back</button><button class="btn btn--go" id="run-turn-stay">Race upright</button></div>
+    <h2>Turn your screen</h2><p>The race starts by itself when you turn your phone sideways.</p>
+    <div class="run-row"><button class="btn" id="run-turn-back">Back</button><button class="btn btn--go" id="run-turn-stay">Play upright</button></div>
   </div></div>
   <div class="run-over rl" id="run-lobby" hidden><div class="rl-wrap">
     <header class="rl-top"><button class="round" id="rl-back" aria-label="Back home"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Spirit Rush</h2><span class="rl-tools"><button class="btn rl-coll" id="rl-friend">Friend race</button><button class="btn rl-coll" id="rl-items">Power-ups</button><button class="btn rl-coll" id="rl-trail">Skins</button><button class="btn rl-coll" id="rl-coll">Spirits</button></span></header>
@@ -1229,7 +1229,29 @@ body #run-res-road{background:none;padding:0;margin:0 0 4px;font:700 15px/1.3 va
 .res-more #run-share{width:100%;margin:6px 0}
 
 /* build 0.74: on a wide screen your place rides on the tracker at the bottom, so the corner label is not needed */
-@media (min-aspect-ratio:5/4){#screen-run .run-place{visibility:hidden}}
+
+
+/* build 0.79: race HUD from the camera brief. Measured for an 844 x 390 safe area; every position is inside the notch and home bar. */
+@media (orientation:landscape){
+  #screen-run .run-place{left:calc(var(--sa-left, env(safe-area-inset-left, 0px)) + 28px)!important;top:calc(var(--sa-top, env(safe-area-inset-top, 0px)) + 12px)!important;min-width:60px;padding:6px 10px;border-radius:12px;background:#FFF8E8;box-shadow:inset 0 0 0 2.5px var(--ink-black),0 3px 0 rgba(56,37,29,.28);font:700 20px/1.2 var(--font-display)!important;color:var(--ink-primary);-webkit-text-stroke:0;text-align:center;letter-spacing:0}
+  #screen-run .run-place[data-p="0"]{background:#F6CB45}
+  body #screen-run .run-pause{right:calc(var(--sa-right, env(safe-area-inset-right, 0px)) + 12px);top:calc(var(--sa-top, env(safe-area-inset-top, 0px)) + 10px)}
+  body #screen-run .run-left{left:calc(var(--sa-left, env(safe-area-inset-left, 0px)) + 17px);bottom:calc(var(--sa-bottom, env(safe-area-inset-bottom, 0px)) + 15px);flex-direction:row;align-items:center;gap:17px}
+  body #screen-run .run-item{order:0;width:66px;min-width:0;height:66px;padding:0;border-radius:50%;justify-content:center}body #screen-run .run-item span{display:none}body #screen-run .run-item i{width:46px;height:46px}
+  body #screen-run .run-rush{order:1;width:60px;height:60px}body #screen-run .run-chips{order:2}
+  body #screen-run .run-right{right:calc(var(--sa-right, env(safe-area-inset-right, 0px)) + 14px);bottom:calc(var(--sa-bottom, env(safe-area-inset-bottom, 0px)) + 10px);gap:14px;align-items:center}
+  body #screen-run .run-dive{width:68px;height:68px}body #screen-run .run-jump{width:76px;height:76px}
+  #screen-run.is-mirrored .run-left{left:auto;right:calc(var(--sa-right, env(safe-area-inset-right, 0px)) + 14px)}#screen-run.is-mirrored .run-right{right:auto;left:calc(var(--sa-left, env(safe-area-inset-left, 0px)) + 17px)}
+}
+@media (orientation:landscape) and (max-height:340px){body #screen-run .run-item{width:56px;height:56px}body #screen-run .run-rush{width:50px;height:50px}body #screen-run .run-dive{width:58px;height:58px}body #screen-run .run-jump{width:64px;height:64px}}
+@media (orientation:portrait){
+  body #screen-run .run-stage{inset:0;left:0;right:0;top:0;height:auto;border-radius:0;box-shadow:none} /* upright: the race fills the screen; the extra height is sky and soil */
+  body #screen-run .run-right{flex-direction:row}
+  body #screen-run .run-item,body #screen-run .run-rush,body #screen-run .run-dive,body #screen-run .run-jump{width:min(64px,17vw);height:min(64px,17vw);min-width:0;padding:0;border-radius:50%}
+  body #screen-run .run-item span{display:none}
+  body #screen-run .run-left{left:calc(12% - min(32px,8.5vw));bottom:calc(var(--sa-bottom, env(safe-area-inset-bottom, 0px)) + 56px - min(32px,8.5vw));flex-direction:row;align-items:center;gap:calc(20vw - min(64px,17vw))}
+  body #screen-run .run-right{right:calc(12% - min(32px,8.5vw));bottom:calc(var(--sa-bottom, env(safe-area-inset-bottom, 0px)) + 56px - min(32px,8.5vw));gap:calc(20vw - min(64px,17vw));align-items:center}
+}
 </style>
 <script type="module" src="js/main.js"></script>
 </body>

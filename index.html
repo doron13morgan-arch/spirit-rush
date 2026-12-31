@@ -30,11 +30,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#F2E8D0;overscroll-beh
   function fit() {
     var cs = getComputedStyle(safe), l = parseFloat(cs.paddingLeft) || 0, t = parseFloat(cs.paddingTop) || 0, r = parseFloat(cs.paddingRight) || 0, b = parseFloat(cs.paddingBottom) || 0;
     var w = window.innerWidth, h = window.innerHeight, phone = window.matchMedia('(pointer:coarse)').matches && Math.min(w, h) < 600;
-    var land = w > h, wantLand = mode === 'race', turn = phone && wantLand !== land;
+    var land = w > h, wantLand = mode === 'race', turn = phone && !wantLand && land; // the race is never turned by the frame: the game asks you to turn the phone, or you play upright
     // the frame always covers the whole screen; the game itself keeps its buttons clear of the notch and home bar
     f.style.width = (turn ? h : w) + 'px'; f.style.height = (turn ? w : h) + 'px';
-    f.style.transform = turn ? (wantLand ? 'translateX(' + w + 'px) rotate(90deg)' : 'translateY(' + h + 'px) rotate(-90deg)') : 'none';
-    var ins = !turn ? [t, r, b, l] : wantLand ? [r, b, l, t] : [l, t, r, b]; // the screen's edges as the turned frame sees them
+    f.style.transform = turn ? 'translateY(' + h + 'px) rotate(-90deg)' : 'none';
+    var ins = !turn ? [t, r, b, l] : [l, t, r, b]; // the screen's edges as the turned frame sees them
     try { f.contentWindow.postMessage({ mkyoSafe: ins }, '*'); } catch (e) { /* frame not ready */ }
     document.body.style.background = document.documentElement.style.background = wantLand ? '#1F2A2E' : '#F2E8D0';
   }

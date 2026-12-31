@@ -159,9 +159,9 @@ export function buildCourse(teach, id = 'petal', gen = null) {
     c.actions.sort((a, b) => a.x - b.x); return c;
   }
   c.hills = [[0, 0], [300, 0], [313, 1], [318, 1], [338, -0.6], [481, -0.6]].map(([x, y]) => [at(x), y * H]);
-  for (const h of [50, 212, 262, 408, 462]) c.gusts.push({ x: at(h), y: 1.3 * H }); // Petal Path only: jump into a petal gust to be carried forward
-  line(4, 21); box(25, 0, 'dash', true); hurdle(40, 'log');                                    // 0-8 s    flat run, a low log, no attacks
-  box(60); hurdle(74, 'crates');                                                                // 8-20 s   jump,
+  for (const h of [34, 212, 262, 408, 462]) c.gusts.push({ x: at(h), y: 1.3 * H }); // Petal Path only: jump into a petal gust to be carried forward
+  line(4, 18); hurdle(24, 'log'); line(30, 42);                                                 // 0-5 s    flat start, then one mossy log on its own (about 3.5 s in) and a broad landing
+  canopy(48, 2.6); line(52, 64); box(69, 0, 'dash', true);                                      // 5-12 s   one low branch on its own (about 7 s), then the first Spirit Box (about 10 s)
   c.springs.push({ x: at(88) }); for (let i = 0; i < 5; i++) c.gems.push({ x: at(90 + i * 1.3), y: 210 - i * 40, gold: true }); // float, dive down a trail of crystals,
   box(102, 0, null, true); canopy(116, 2.6);                                                    //          slide under the willow
   fork(132, [[140.5, 152], [155, 166], [169, 181], [184, 198]]);                                // 20-34 s  the roofs above...
@@ -215,11 +215,14 @@ export class RivalRun {
   // ---------- one virtual screen: the view is always RUSH.viewH units tall (wider phones just see further) ----------
   layout() {
     const p = this.canvas.parentElement, w = p.clientWidth, h = p.clientHeight; if (!w || !h) return;
-    this.dpr = Math.min(2, window.devicePixelRatio || 1); this.W = w; this.H = h; this.tall = w < h * 1.25;
+    this.dpr = Math.min(2, window.devicePixelRatio || 1); this.W = w; this.H = h; this.tall = w < h;
     this.canvas.width = Math.round(w * this.dpr); this.canvas.height = Math.round(h * this.dpr);
-    this.k = Math.min(h / RUSH.viewH, w / (this.tall ? 700 : RUSH.minViewW)); // upright: the view is pulled back so the road ahead stays in sight
-    this.zoom = this.zoom || 1; this.kd = this.k * this.zoom;
-    this.gy = h * RUSH.groundAt; this.sab = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sa-bottom')) || 0;
+    // The usable rectangle inside the notch and home bar. The picture bleeds to the edges; the camera and the HUD are measured inside it. Each inset is applied once, here.
+    const cs = getComputedStyle(document.documentElement), ins = k => parseFloat(cs.getPropertyValue('--sa-' + k)) || 0, sl = ins('left'), sr = ins('right'), st = ins('top'), sb = ins('bottom');
+    const safeW = w - sl - sr, safeH = h - st - sb, actW = this.tall ? safeW : Math.min(safeW, RUSH.wideCap * safeH); // a very wide screen keeps the same view; the scenery just carries on at both sides
+    this.safe = { l: sl, t: st, w: safeW, h: safeH, b: sb, r: sr }; this.actL = sl + (safeW - actW) / 2; this.actW = actW; this.sab = sb;
+    this.k = actW / RUSH.viewL; this.zoom = 1; this.kd = this.k; // one scale for the whole race: the same length of course is always in view
+    this.gy = st + safeH * (this.tall ? RUSH.groundAtTall : RUSH.groundAt);
   }
 
   // ---------- the ground: one smooth curve, used by drawing and by collision alike ----------
@@ -234,12 +237,14 @@ export class RivalRun {
   slope(x) { return (this.ground(x + 6) - this.ground(x - 6)) / 12; }
 
   // ---------- orientation ----------
-  needsTurn() { return !(window.parent !== window && /[?&]shell=1/.test(location.search)) && !this.upright && !this.app.state.settings.raceUpright && window.innerHeight > window.innerWidth && window.matchMedia('(pointer:coarse)').matches; }
+  needsTurn() { return !this.upright && !this.app.state.settings.raceUpright && window.innerHeight > window.innerWidth && window.matchMedia('(pointer:coarse)').matches; }
   turned() {
-    if (this.app.screen !== 'run') return; const gate = $('run-turn');
+    if (this.app.screen !== 'run') return; const gate = $('run-turn'); this.layout();
     if (this.waiting && !this.needsTurn()) { this.waiting = false; gate.hidden = true; this.begin(this.startOpts || {}); }
     else if (!this.waiting && !this.ended && this.running && this.needsTurn()) { this.heldForTurn = true; this.paused = true; gate.hidden = false; }
+    else if (!this.waiting && !this.ended && this.running && this.count <= 0 && this.wasTall !== undefined && this.wasTall !== (window.innerWidth < window.innerHeight)) { for (const r of this.racers) { r.held = false; r.diveHeld = false; r.buffer = 0; } this.resumeCount = true; if (!this.paused) this.pause(true); } // the screen really turned: stop, let go of every button, and wait for a tap
     else if (this.heldForTurn && !this.needsTurn()) { this.heldForTurn = false; gate.hidden = true; this.paused = false; this.last = performance.now(); if (this.count <= 0) this.count = 2.4; }
+    this.wasTall = window.innerWidth < window.innerHeight;
   }
   start(opts) {
     opts = opts || {}; if (!opts.teach && !opts.ghost && !opts.auto && !this.app.state.race.taught) opts = { teach: true };
@@ -271,7 +276,7 @@ export class RivalRun {
       const busy = x => near.some(([ox, hw]) => Math.abs(ox - x) < hw + 3.4 * H); for (let x = 46 * H; x < c.len - 34 * H; x += 62 * H) { let px = x; for (let n = 0; n < 10 && busy(px); n++) px += 3 * H; if (!busy(px)) c.zips.push({ x: px, took: {} }); } } // placed only on clear, flat road
     const ldef = full && !opts.free ? roadAt(playLevel(s.race)) : null; // the late levels set their own difficulty
     const diff = ldef && ldef.diff ? ldef.diff : DIFFICULTY[s.race.difficulty] ? s.race.difficulty : 'casual'; this.diff = diff;
-    const racer = (id, human) => ({ pace: human || opts.teach ? 1 : 0.972 + Math.random() * 0.05, lag: human || opts.teach ? 0 : Math.random() * 0.4, id, human, key: id, name: RACERS[id].name, ai: RACERS[id].ai, sk: human ? (opts.autoSkill || AUTO_SKILL) : skill(id, diff), x: 0, y: 0, vy: 0, ground: true, plat: null, coyote: 0, buffer: 0, held: false, slide: 0, skid: false, stun: 0, stunLen: 0, stunKind: '', safe: 0, guard: 0, float: 0, cloudT: 0, cloudAuto: 0, diveHeld: false, roof: 0, dash: 0, slow: 0, ult: 0, ultKind: '', ults: 0, shield: 0, carry: 0, wet: 0, mood: 0, nap: 0, item: null, rolling: 0, lastItem: null, meter: 0, done: 0, diving: false, dove: false, jumped2: false, diveT: 0, peak: 0, landed: 9, airT: 0, combo: 0, flow: 0, seen: new Set(), plan: new Map(), passAt: {}, useAt: 0, ultAt: 0, warn: 0, st: { boxes: 0, hits: 0, dodges: 0, passes: 0, trips: 0, knocked: 0, blocks: 0, full: 0, used: {} }, actor: { clip: 'idle', clipAt: performance.now(), rest: 'idle' } });
+    const racer = (id, human) => ({ id, human, key: id, name: RACERS[id].name, ai: RACERS[id].ai, sk: human ? (opts.autoSkill || AUTO_SKILL) : skill(id, diff), x: 0, y: 0, vy: 0, ground: true, plat: null, coyote: 0, buffer: 0, held: false, slide: 0, skid: false, stun: 0, stunLen: 0, stunKind: '', safe: 0, guard: 0, float: 0, cloudT: 0, cloudAuto: 0, diveHeld: false, roof: 0, dash: 0, slow: 0, ult: 0, ultKind: '', ults: 0, shield: 0, carry: 0, wet: 0, mood: 0, nap: 0, item: null, rolling: 0, lastItem: null, meter: 0, done: 0, diving: false, dove: false, jumped2: false, diveT: 0, peak: 0, landed: 9, airT: 0, combo: 0, flow: 0, seen: new Set(), plan: new Map(), passAt: {}, useAt: 0, ultAt: 0, warn: 0, st: { boxes: 0, hits: 0, dodges: 0, passes: 0, trips: 0, knocked: 0, blocks: 0, full: 0, used: {} }, actor: { clip: 'idle', clipAt: performance.now(), rest: 'idle' } });
     const pick = opts.pick || s.race.racer || s.char, ids = lineup(RACERS[pick] ? pick : 'panther'); // the player's racer, then the other three: nobody appears twice
     this.me = racer(ids[0], true);
     this.racers = opts.solo ? [this.me] : ids.map((id, i) => (i ? racer(id, false) : this.me));
@@ -281,14 +286,14 @@ export class RivalRun {
     for (const q of this.racers) if (!q.human && q.id === 'kuku' && this.rng() < 0.35) q.nap = 0.3 + this.rng() * 0.3; // now and then Kuku sleeps through "GO"
     this.fxs = []; this.traps = []; this.shots = []; this.bolts = []; this.breaks = []; this.pops = []; this.fxp.list.length = 0;
     this.t = 0; this.goAt = 1e9; this.gems = 0; this.cut = null; this.unlocks = []; this.stretch = false; this.count = 3.4; this.ended = false; this.paused = false; this.acc = 0; this.firstBox = !s.rivalry.rushTaught; if (opts.teach) this.count = 0.9;
-    this.les = { hold: null, done: {}, miss: {}, said: {}, rate: 1 }; this.caption(opts.teach ? 'You run on your own. Beat the others to the gate.' : ''); this.setCue(null); this.finSaid = false; this.msg = null; this.paid = false; this.memoed = false; this.settled = null; this.newSkins = null; this.myCode = null; this.camY = 0; this.zoom = 1.1; this.camLead = 0; this.shake = 0; this.dip = 0;
+    this.les = { hold: null, done: {}, miss: {}, said: {}, rate: 1 }; this.caption(opts.teach ? 'You run on your own. Beat the others to the gate.' : ''); this.setCue(null); this.finSaid = false; this.msg = null; this.paid = false; this.memoed = false; this.settled = null; this.newSkins = null; this.myCode = null; this.camY = 0; this.zoom = 1;
     $('run-result').hidden = true; $('run-paused').hidden = true;
     $('screen-run').classList.toggle('is-mirrored', !!s.settings.raceMirror); $('screen-run').classList.remove('is-ended'); $('screen-run').classList.toggle('is-teach', !!opts.teach);
     this.layout(); this.camY = this.ground(0); this.hud();
     if (!this.running) { this.running = true; this.last = performance.now(); requestAnimationFrame(n => this.frame(n)); }
   }
   stop() { if (this.running && !this.ended && this.me && this.opts && !this.opts.auto && this.count <= 0) logEvent('race_quit', { course: this.courseId, level: this.level, at: +Math.max(0, Math.min(1, (this.me.x / this.course.len) || 0)).toFixed(2) }); this.running = false; this.waiting = false; this.heldForTurn = false; stopMusic(); }
-  pause(on) { if (this.ended || this.heldForTurn) return; this.paused = on; $('run-paused').hidden = !on; this.last = performance.now(); sfx.tap(); if (on) stopMusic(); else if (this.musicOn) startMusic(this.courseId); }
+  pause(on) { if (this.ended || this.heldForTurn) return; if (!on && this.resumeCount) { this.resumeCount = false; if (this.count <= 0) this.count = 1.3; } this.paused = on; $('run-paused').hidden = !on; this.last = performance.now(); sfx.tap(); if (on) stopMusic(); else if (this.musicOn) startMusic(this.courseId); }
 
   // ---------- input ----------
   press(what) {
@@ -336,10 +341,9 @@ export class RivalRun {
     if (r.done) return RUSH.speed * 0.6;
     if (r.nap > 0 && this.t - this.goAt < r.nap) return 0; // asleep on the line
     if (r.stun > 0) return RUSH.speed * RUSH.hitKeeps;
-    const since = this.t - this.goAt - (r.lag || 0); if (since < 0) return 0; // each rival leaves the line at its own moment
-    const go = Math.min(1, 0.3 + since / RUSH.accelSecs * 0.7), hill = r.ground && !r.plat ? Math.max(0.88, Math.min(1.18, 1 - this.slope(r.x) * 0.55)) : 1;
+    const go = Math.min(1, 0.3 + (this.t - this.goAt) / RUSH.accelSecs * 0.7), hill = r.ground && !r.plat ? Math.max(0.88, Math.min(1.18, 1 - this.slope(r.x) * 0.55)) : 1;
     const fast = Math.min(RUSH.speedCap, Math.max(r.ult > 0 ? RUSH.ultBy : 1, r.dash > 0 ? RUSH.dashBy : 1, r.diving ? RUSH.diveBy : 1, r.carry > 0 ? RUSH.carryBy : 1) * (r.plat ? RUSH.upperBy : 1)); // the fastest single effect counts; nothing stacks past the cap
-    return RUSH.speed * (r.pace || 1) * go * hill * fast * (!r.ground && fast === 1 && r.float <= 0 ? RUSH.airBy : 1) * (r.slow > 0 ? RUSH.slowBy : 1) * (r.wet > 0 ? RUSH.wetBy : 1) * (1 + [0, 0.03, 0.06, 0.1][this.flowTier(r)]); // momentum: clean running is the fastest thing in the game
+    return RUSH.speed * go * hill * fast * (!r.ground && fast === 1 && r.float <= 0 ? RUSH.airBy : 1) * (r.slow > 0 ? RUSH.slowBy : 1) * (r.wet > 0 ? RUSH.wetBy : 1) * (1 + [0, 0.03, 0.06, 0.1][this.flowTier(r)]); // momentum: clean running is the fastest thing in the game
   }
   places() { return [...this.racers].sort((a, b) => (a.done && b.done ? a.done - b.done : a.done ? -1 : b.done ? 1 : b.x - a.x)); }
 
@@ -347,7 +351,6 @@ export class RivalRun {
   // can an attack land on this racer right now? (a shield or bun still answers it, visibly)
   open(o) { return !o.done && o.safe <= 0 && o.guard <= 0 && !(o.ult > 0); }
   hit(r, kind, secs, attack, from) {
-    if (r.human) this.shake = Math.max(this.shake || 0, kind === 'trip' ? 0.6 : 1);
     if (this.opts.teach) { if (!attack && r.human) { const a = [...this.course.actions].reverse().find(q => q.edge <= r.x + 40) || this.course.actions[0], back = r.x - (a.edge - 1.5 * RUSH.speed);
         if (a && back > 0) { for (const q of this.racers) { q.x -= back; q.y = 0; q.vy = 0; q.ground = true; q.plat = null; q.slide = 0; for (const o of [...this.course.hurdles, ...this.course.gates]) if (o.x > q.x) q.seen.delete(o); } a.taught = false; this.les.miss[a.kind] = (this.les.miss[a.kind] || 0) + 1; this.les.block = true; this.les.done[a.kind] = null; this.say('TRY AGAIN', '#FFF5DF'); sfx.land(); } } return false; } // the first run cannot be lost: a miss is a bounce
     if (r.done || r.safe > 0 || (attack && (r.ult > 0 || r.guard > 0))) { if (attack && from && from.human && !r.human && !r.done) this.say(`${r.name.toUpperCase()} WAS PROTECTED`, '#FFF5DF'); return false; } // guard: nobody is hit by other racers twice in quick succession
@@ -422,7 +425,7 @@ export class RivalRun {
       if (r.vy <= 0) {
         const p = c.plats.find(p => r.x > p.x0 - 6 && r.x < p.x1 + 6 && y0 >= p.y && r.y <= p.y);
         if (p) { r.y = p.y; r.vy = 0; r.ground = true; r.plat = p; if (p.y === RUSH.platY && r.x < c.len * 0.5) r.roof++; if (r.lastPlat !== p && p.y === RUSH.platY) { r.lastPlat = p; this.flowUp(r); } this.land(r); }
-        else if (r.y <= 0) { if (r.human && r.vy < -RUSH.speed * 0.8) this.dip = Math.min(10, -r.vy / RUSH.speed * 4); r.y = 0; r.vy = 0; r.ground = true; r.plat = null; this.land(r); }
+        else if (r.y <= 0) { r.y = 0; r.vy = 0; r.ground = true; r.plat = null; this.land(r); }
       }
     } else if (r.plat && r.x > r.plat.x1 + 6) { r.ground = false; r.plat = null; r.coyote = RUSH.coyote; r.vy = 0; r.dove = false; r.jumped2 = false; r.peak = r.y; }
     if (r.slide <= 0) r.skid = false;
@@ -567,7 +570,7 @@ export class RivalRun {
   tick(dt) {
     if (this.opts.teach && !this.opts.auto) { dt = this.lesson(dt); if (!dt) return; }
     this.t += dt;
-    if (this.count > 0) { const b = Math.ceil(this.count); this.count -= dt; if (Math.ceil(this.count) !== b && this.count > 0) sfx.tap(); if (this.count <= 0) { sfx.ready(); if (this.goAt > this.t) this.goAt = this.t; } return; }
+    if (this.count > 0) { const b = Math.ceil(this.count); this.count -= dt / 0.6; if (Math.ceil(this.count) !== b && this.count > 0) sfx.tap(); if (this.count <= 0) { sfx.ready(); if (this.goAt > this.t) this.goAt = this.t; } return; }
     if (this.ended) { for (const r of this.racers) this.move(r, dt); return; }
     if (!this.musicOn && !this.opts.auto) { this.musicOn = true; startMusic(this.courseId); }
     if (this.rival && !this.saidRival && this.t - this.goAt > 0.6) { this.saidRival = true; this.quipAt = -9; this.rivalSay('you'); if (this.quip) { this.quip.hello = true; this.quip.until = this.t + 2.4; } }
@@ -713,19 +716,12 @@ export class RivalRun {
     if (!this.running) return;
     const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now; if (dt > 0) this.fps += (1 / dt - this.fps) * 0.05;
     if (!this.paused) {
-      this.acc += dt; while (this.acc >= STEP) { this.tick(STEP); this.acc -= STEP; }
+      this.rdt = dt; this.acc += dt; while (this.acc >= STEP) { this.tick(STEP); this.acc -= STEP; }
       this.fxp.update(dt * 1000);
       for (const l of [this.bolts, this.breaks, this.pops, this.fxs]) for (const b of l) b.t += dt; this.fxs = this.fxs.filter(f => f.t * 16 < f.a[2]);
       this.bolts = this.bolts.filter(b => b.t < 0.3); this.breaks = this.breaks.filter(b => b.t < 0.55); this.pops = this.pops.filter(b => b.t < 0.3);
-      // camera: follows the lie of the land a little ahead of the player, never the player's own jumps
-      const m = this.me, aim = Math.min(this.ground(m.x + 90), this.ground(m.x + 240)) + (m.plat ? m.plat.y * 0.45 : 0) + Math.max(0, m.y - H * 0.5) * 0.6; // the camera rides up with a high jump or a rooftop, as well as with the land
-      this.camY += (aim - this.camY) * Math.min(1, dt * (aim > this.camY ? 5 : 3.4));
-      const sr = this.running ? this.speed(m) / RUSH.speed : 1, fast = Math.max(0, Math.min(1, (sr - 1) / 0.45)), calmCam = this.app.state.settings.reduceMotion;
-      const wantZoom = this.count > 0 || !this.running ? 1.1 : m.stun > 0 ? 1.04 : 1 - 0.2 * fast; // close on the start line, wide at top speed so the road ahead stays readable
-      this.zoom += (wantZoom - this.zoom) * Math.min(1, dt * (wantZoom < this.zoom ? 4 : 1.6)); this.kd = this.k * this.zoom;
-      this.camLead = (this.camLead || 0) + (fast - (this.camLead || 0)) * Math.min(1, dt * 2.5);
-      this.shake = Math.max(0, (this.shake || 0) - dt * 3.2); this.dip = (this.dip || 0) * Math.max(0, 1 - dt * 9);
-      const sh = calmCam ? 0 : this.shake * this.shake * 9; this.shX = sh ? (Math.random() - 0.5) * sh : 0; this.shY = (sh ? (Math.random() - 0.5) * sh : 0) + (calmCam ? 0 : this.dip);
+      // camera: X follows your racer exactly; Y follows a smoothed line along the ground under you. Jumps, slides, hits, boosts and specials never move it.
+      const m = this.me; this.camY += (this.ground(m.x) - this.camY) * (1 - Math.exp(-Math.min(dt, 0.05) / 0.16)); this.kd = this.k; this.shX = 0; this.shY = 0;
       if (m.rolling > 0 || String(!m.ground) !== $('run-dive').dataset.air) this.hud();
     }
     this.draw(now);
@@ -735,7 +731,7 @@ export class RivalRun {
   sx(x) { return this.W * this.camX() + (x - this.me.x) * this.kd + (this.shX || 0); }
   sy(y, x) { return this.gy - (this.ground(x) + y - this.camY) * this.kd + (this.shY || 0); } // y = height above the ground at x
   // the player sits further left on narrow screens, so at least 1.2 s of road shows at full boost
-  camX() { return Math.max(0.17, Math.min(this.tall ? 0.22 : RUSH.camX - 0.1 * (this.camLead || 0), 1 - RUSH.lookH * H * this.kd / this.W)); }
+  camX() { return (this.actL + RUSH.camX * this.actW) / this.W; } // your racer stays 29% across the active picture
   // a Course-pack painting, standing on the ground at world x by its measured anchor
   prop(ctx, id, x, lift = 0, squashY = 1) {
     const a = RACE_ASSETS[id], im = art(a.image); if (!ready(im)) return; const s = a.renderScale * this.kd, cx = (a.cell % a.cols) * CELL, cy = Math.floor(a.cell / a.cols) * CELL;
@@ -753,8 +749,8 @@ export class RivalRun {
     const hd = this.theme.hd, hdOn = hd && ready(art('hd_' + hd + '_far')) && ready(art('hd_' + hd + '_mid')) && ready(art('hd_' + hd + '_near')), hdGround = hdOn && ready(art('hd_' + hd + '_ground'));
     if (hdOn) { // the HD paintings: three strips at 4 / 13 / 28 % speed, each tile as wide as its own painting needs
       const sk = this.tall ? this.k * 1.55 : this.k * 0.58, wide = (name, base, width, speed, alpha) => { const w = width * sk, off = ((cam * speed) % w + w) % w; for (let cx = w / 2 - off; cx - w / 2 < W; cx += w) drawLayer(ctx, name, cx, base, w + 1, alpha); };
-      wide('hd_' + hd + '_far', gy - 96 * sk, 2100, 0.04, 0.9); wide('hd_' + hd + '_mid', gy + 4 * sk, 1900, 0.13, 0.95);
-      ctx.fillStyle = this.theme.wash.replace(/[\d.]+\)$/, this.tall ? '.3)' : '.5)'); ctx.fillRect(0, 0, W, Hh); wide('hd_' + hd + '_near', gy + 10 * sk, 1500, 0.28, this.tall ? 0.9 : 0.7);
+      wide('hd_' + hd + '_far', gy - 96 * sk, 2100, 0.05, 0.9); wide('hd_' + hd + '_mid', gy + 4 * sk, 1900, 0.18, 0.95);
+      ctx.fillStyle = this.theme.wash.replace(/[\d.]+\)$/, this.tall ? '.3)' : '.5)'); ctx.fillRect(0, 0, W, Hh); wide('hd_' + hd + '_near', gy + 10 * sk, 1500, 0.4, this.tall ? 0.9 : 0.7);
       const haze = ctx.createLinearGradient(0, gy - 150 * this.k, 0, gy); haze.addColorStop(0, this.theme.wash.replace(/[\d.]+\)$/, '0)')); haze.addColorStop(1, this.theme.wash.replace(/[\d.]+\)$/, '.42)')); ctx.fillStyle = haze; ctx.fillRect(0, gy - 150 * this.k, W, 150 * this.k); // a soft haze over the lane so racers, stars and obstacles stand out
     } else {
       const L = this.theme.layers; strip(L[0], gy - 124 * this.k, 0.05, 0.75); strip(L[1], gy - 40 * this.k, 0.15, 0.8); strip(L[2], gy + 32 * this.k, 0.3, 0.85);
@@ -771,7 +767,7 @@ export class RivalRun {
     ctx.beginPath(); ctx.moveTo(top[0][0], Hh + 4); for (const [px, py] of top) ctx.lineTo(px, py); ctx.lineTo(top[top.length - 1][0], Hh + 4); ctx.closePath();
     const soil = ctx.createLinearGradient(0, gy - 40, 0, Hh); soil.addColorStop(0, '#C9A678'); soil.addColorStop(1, '#A9855C'); ctx.fillStyle = hdGround ? this.theme.soil : soil; ctx.fill();
     if (hdGround) { // the painted track: the tile is cut into thin slices so its grass lip follows every hill
-      const gim = art('hd_' + hd + '_ground'), TW = Math.max(450, (Hh - gy) / k * gim.naturalWidth / gim.naturalHeight * 1.12), gh = TW * gim.naturalHeight / gim.naturalWidth, lip = this.theme.lip / gim.naturalHeight * gh, sl = 7, pxw = gim.naturalWidth / TW;
+      const gim = art('hd_' + hd + '_ground'), TW = Math.max(450, Math.min(150, (Hh - gy) / k) * gim.naturalWidth / gim.naturalHeight * 1.12), gh = TW * gim.naturalHeight / gim.naturalWidth, lip = this.theme.lip / gim.naturalHeight * gh, sl = 7, pxw = gim.naturalWidth / TW;
       for (let x = Math.floor(x0 / sl) * sl; x <= x1 + sl; x += sl) { const u = ((x % TW) + TW) % TW, a = this.sx(x), b = this.sx(x + sl); ctx.drawImage(gim, Math.min(gim.naturalWidth - sl * pxw, u * pxw), 0, sl * pxw, gim.naturalHeight, a, this.sy(lip, x + sl / 2), b - a + 0.7, gh * k); }
     } else {
     ctx.fillStyle = 'rgba(88,60,36,.18)'; for (let i = Math.floor(x0 / 64); i < x1 / 64; i++) { const hx = i * 64 + ((i * 37) % 41), d = 26 + ((i * 53) % 70); const px = this.sx(hx), py = this.sy(-d, hx); if (py < Hh) { ctx.beginPath(); ctx.ellipse(px, py, (5 + i % 4) * k, (3 + i % 3) * k, 0, 0, Math.PI * 2); ctx.fill(); } }
@@ -810,6 +806,7 @@ export class RivalRun {
       drawRacerCell(ctx, art, ready, this.ghost.racer, 'run', Math.floor(now / 80) % 8, px, py, ah, 0.5, this.ghost.skin);
       const tag = this.ghost.self ? `Your best · ${clock(this.ghost.time)}` : `${this.ghost.name} · recorded`; ctx.font = `800 ${12 * k + 4}px Nunito, Arial, sans-serif`; ctx.textAlign = 'center'; const tw = ctx.measureText(tag).width + 14; ctx.fillStyle = 'rgba(255,246,229,.9)'; roundRect(ctx, px - tw / 2, py - ah * 1.32 - 18, tw, 22, 11); ctx.fill(); ctx.fillStyle = INK; ctx.textBaseline = 'middle'; ctx.fillText(tag, px, py - ah * 1.32 - 6); } }
     for (const r of [...this.racers].sort((a, b) => a.human - b.human)) {
+      if (this.count > 0.3 && !r.human && !this.opts.teach) continue; // before GO the rivals are in the roster above
       if (!vis(r.x) || (this.ended && now - this.endAt > 300)) continue; const x = this.sx(r.x), fy = this.sy(r.y, r.x), a = r.actor, sliding = r.slide > 0 && r.ground;
       const lean = r.ground && !r.plat ? -Math.atan(this.slope(r.x)) * 0.8 : 0; // feet follow the slope
       if (r.ground) { ctx.fillStyle = 'rgba(56,37,29,.18)'; ctx.beginPath(); ctx.ellipse(x, fy + 2 * k, 24 * k, 5 * k, 0, 0, Math.PI * 2); ctx.fill(); }
@@ -821,8 +818,9 @@ export class RivalRun {
       if (r.dash > 0 && r.ult <= 0 && ready(art('hd_wings'))) this.kcell(ctx, 'hd_wings', calm ? 0 : Math.floor(now / 60) % 8, x - ah * 0.04, fy - ah * 0.12, ah * 1.05);
       else if (r.dash > 0 && r.ult <= 0) { const wi = art('ic_dash'); if (ready(wi)) { const ws = ah * 0.46, flap = Math.sin(now * 0.03) * 0.25; for (const dx of [-0.2, 0.16]) { ctx.save(); ctx.translate(x + dx * ah, fy - ah * 0.1); ctx.rotate(-0.25 + flap); ctx.globalAlpha = dx < 0 ? 0.8 : 1; ctx.drawImage(wi, -ws / 2, -ws / 2, ws, ws); ctx.restore(); } } }
       {
-        const lane = this.racers.indexOf(r), back = lane * 52 * k * Math.max(0, 1 - Math.max(0, this.t - this.goAt) / 1.2); // lined up behind one another on the start line: a picture only, everyone starts level
-        const p = this.pose(r, now), fade = (r.safe > 0 && r.stun <= 0 && Math.floor(now / 80) % 2 ? 0.55 : 1) * (r.human || Math.abs(r.x - me.x) > 46 || back > 4 ? 1 : 0.55);
+        const back = 0; // everyone stands on the same line and is drawn where they really are
+        const cover = !r.human && Math.abs(r.x - me.x) < H * 0.33 && Math.abs(r.y - me.y) < H * 0.6; r.fadeA = (r.fadeA === undefined ? 1 : r.fadeA) + ((cover ? 0.35 : 1) - (r.fadeA === undefined ? 1 : r.fadeA)) * Math.min(1, (this.rdt || 0.016) / 0.1); // a rival standing on top of you turns see-through; you never do
+        const p = this.pose(r, now), fade = (r.safe > 0 && r.stun <= 0 && Math.floor(now / 80) % 2 ? 0.55 : 1) * (r.human ? 1 : r.fadeA);
         ctx.save(); ctx.translate(x - back, fy + 2 * k); ctx.rotate(lean); if (r.slow > 0) ctx.scale(1.12, 0.9); if (!calm) { const sq = r.ground && r.landed < 0.12 ? 1 - (0.12 - r.landed) / 0.12 * 0.16 : !r.ground && r.vy > 2 * H ? 1.07 : 1; if (sq !== 1) ctx.scale(2 - sq, sq); }
         const big = r.ult > 0 ? ULT_ART[r.ultKind] : r.cast > 0 && RACERS[r.id].ultimate.id === 'ultimateFireball' ? ULT_ART.ultimateFireball : null; // the ability paintings show the racer transformed
         if (big && ready(art('fx_' + big))) this.cell(ctx, big, r.ult > 0 && r.ult < 0.25 ? 12 + Math.min(3, Math.floor((0.25 - r.ult) * 16)) : 4 + Math.floor(now / 62) % 8, 0, -ah * 0.62, ah * 2.5, fade);
@@ -851,8 +849,8 @@ export class RivalRun {
     for (const f of this.fxs) { const fxX = f.follow ? f.follow.x + f.dx : f.x, yy = f.follow ? f.follow.y + f.y : f.y; if (vis(fxX, 300)) this.cell(ctx, f.a[0], f.a[1] + Math.min(f.a[2] - 1, Math.floor(f.t * 16)), this.sx(fxX), this.sy(yy, fxX), f.size * k); }
     this.fxp.draw(ctx);
     // ----- race tracker -----
-    // On a wide screen the tracker sits at the bottom, between the two sets of buttons, with your place on your marker. Upright it stays at the top.
-    const low = !this.tall && W - 480 >= 90, bx = low ? Math.max(W * 0.32, 240) : W * 0.3, bw = low ? W - bx * 2 : W * 0.4, by = low ? Hh - 20 - (this.sab || 0) : 24; ctx.strokeStyle = low ? 'rgba(255,248,232,.85)' : 'rgba(58,36,22,.25)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    // the tracker: centred at the top of the safe rectangle, with the four real positions on it
+    const low = false, bx = this.actL + this.actW * (this.tall ? 0.3 : 0.2), bw = this.actW * (this.tall ? 0.4 : 0.6), by = this.safe.t + (this.tall ? 24 : 30); ctx.strokeStyle = 'rgba(58,36,22,.3)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
     if (low) { ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + bw, by); ctx.stroke(); ctx.strokeStyle = '#FFF8E8'; ctx.lineWidth = 5; }
     ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + bw, by); ctx.stroke(); ctx.lineCap = 'butt';
     for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { ctx.fillStyle = (i + j) % 2 ? '#FBF6EA' : INK; ctx.fillRect(bx + bw + 5 + j * 5, by - 8 + i * 5, 5, 5); }
@@ -863,7 +861,13 @@ export class RivalRun {
     { const lead = this.places().find(q => !q.human && !q.done && this.sx(q.x) > W + 40); if (lead && !this.ended && this.count <= 0) { ctx.fillStyle = INK; ctx.font = '700 13px Nunito, Arial, sans-serif'; ctx.textAlign = 'right'; ctx.fillText(lead.name + ' ' + Math.round((lead.x - me.x) / H) + ' ahead ▶', W - 14, Hh * 0.2); ctx.textAlign = 'center'; } } // only the nearest thing that matters: who is ahead, off screen
     // action lettering: only the countdown and short call-outs, high on the screen; the course itself says what to do
     const big = (text, y, size, color, turn = -0.05) => { ctx.save(); ctx.translate(W / 2, y); ctx.rotate(calm ? 0 : turn); ctx.font = `400 ${size}px Bangers, Impact, sans-serif`; ctx.lineWidth = Math.max(4, size / 7); ctx.lineJoin = 'round'; ctx.strokeStyle = '#191714'; ctx.strokeText(text, 0, 0); ctx.fillStyle = color || '#FFF5DF'; ctx.fillText(text, 0, 0); ctx.restore(); };
-    if (this.count > 0) { const n = Math.ceil(this.count - 0.3), q = (this.count - 0.3) % 1, pop = n > 0 ? 1 + Math.max(0, q - 0.75) * 1.6 : 1.1; big(n > 0 ? String(n) : 'GO!', Hh * 0.42, Math.min(100, Hh * 0.26) * pop, null, n % 2 ? 0.07 : -0.07); }
+    if (this.count > 0 && !this.opts.teach) { // the roster: who is racing, yours first, while 3 2 1 counts
+      const ids = [me, ...this.racers.filter(r => !r.human)], al = Math.min(1, this.count / 0.3), R0 = Math.min(30, this.safe.h * 0.075), ry = this.safe.t + this.safe.h * 0.28;
+      ids.forEach((r, i) => { const rx = this.actL + this.actW * (0.2 + 0.2 * i); ctx.globalAlpha = al; ctx.fillStyle = r.human ? '#F6CB45' : '#FFF8E8'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(rx, ry, R0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        drawRacerCell(ctx, art, ready, r.id, 'face', 0, rx, ry + R0 * 0.78, R0 * 1.75, al); ctx.globalAlpha = al; ctx.font = `700 ${Math.round(R0 * 0.46)}px Fredoka, Arial, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; const tag = r.human ? 'YOU' : 'CPU', tw = ctx.measureText(tag).width + 12; ctx.fillStyle = r.human ? INK : '#FFF8E8'; roundRect(ctx, rx - tw / 2, ry + R0 + 3, tw, R0 * 0.62, 6); ctx.fill(); ctx.stroke(); ctx.fillStyle = r.human ? '#FFF8E8' : INK; ctx.fillText(tag, rx, ry + R0 + 5); ctx.globalAlpha = 1; });
+      ctx.textBaseline = 'alphabetic';
+    }
+    if (this.count > 0) { const n = Math.ceil(this.count - 0.3), q = (this.count - 0.3) % 1, pop = n > 0 ? 1 + Math.max(0, q - 0.75) * 1.6 : 1.1; big(n > 0 ? String(n) : 'GO!', Hh * (this.opts.teach ? 0.42 : 0.56), Math.min(100, Hh * 0.26) * pop, null, n % 2 ? 0.07 : -0.07); }
     else if (this.msg && this.t < this.msg.until) big(this.msg.text, Math.max(64, Hh * 0.13), Math.min(24, Hh * 0.07), this.msg.color);
     if (this.quip && this.t < this.quip.until && !this.ended && this.count <= 0 && !(this.msg && this.t < this.msg.until)) { const q = this.quip, txt = (q.hello ? 'Your rival · ' : '') + RACERS[q.id].name + ': ' + q.text, ph = 28, cy = Math.max(64, Hh * 0.13) - 8; ctx.font = '800 14px Nunito, Arial, sans-serif'; const tw = ctx.measureText(txt).width, pw = tw + ph + 22, px = W / 2 - pw / 2; ctx.fillStyle = 'rgba(255,246,229,.94)'; ctx.strokeStyle = INK; ctx.lineWidth = 2; roundRect(ctx, px, cy - ph / 2, pw, ph, ph / 2); ctx.fill(); ctx.stroke(); drawRacerCell(ctx, art, ready, q.id, 'face', 0, px + ph / 2 + 2, cy + ph * 0.42, ph * 0.9); ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, px + ph + 8, cy + 1); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; }
     if (this.cut && this.t - this.cut.at < 0.9 && !this.ended && !(this.msg && this.t < this.msg.until)) { // an ability: a short banner with the racer's face. The race carries on underneath.
@@ -940,6 +944,7 @@ export class RivalRun {
 
   // ---------- developer view (key C, or five quick taps on the place badge): what the game actually collides with ----------
   drawDev(ctx, now) {
+    { const ax = this.actL + RUSH.camX * this.actW, rx = this.actL + 0.94 * this.actW; ctx.lineWidth = 1; ctx.setLineDash([6, 5]); ctx.strokeStyle = '#D9553A'; ctx.beginPath(); ctx.moveTo(ax, 0); ctx.lineTo(ax, this.H); ctx.stroke(); ctx.strokeStyle = '#2F6B57'; ctx.beginPath(); ctx.moveTo(rx, 0); ctx.lineTo(rx, this.H); ctx.stroke(); ctx.strokeStyle = '#5B57C9'; ctx.beginPath(); ctx.moveTo(0, this.gy); ctx.lineTo(this.W, this.gy); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = '#1B1714'; ctx.font = '700 11px Nunito, Arial, sans-serif'; ctx.textAlign = 'left'; ctx.fillText(`anchor 29%  ·  read line 94%  ·  ground guide  ·  ${(this.speed(this.me) / H).toFixed(1)} bodies/s  ·  ${Math.round(H * this.kd)} px racer`, this.actL + 8, this.H - 6); }
     const c = this.course, k = this.kd, me = this.me, W = this.W, Hh = this.H, box = (x, y0, w, h, color, label) => { const px = this.sx(x - w / 2), py = this.sy(y0 + h, x); ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.strokeRect(px, py, w * k, h * k); if (label) { ctx.fillStyle = color; ctx.font = '700 10px Nunito, Arial, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(label, px + w * k / 2, py - 3); } };
     ctx.save();
     ctx.strokeStyle = '#E0218A'; ctx.lineWidth = 2; ctx.beginPath(); for (let px = 0; px <= W; px += 6) { const wx = me.x + (px - W * this.camX()) / k; const py = this.sy(0, wx); px ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.stroke(); // terrain collision surface
