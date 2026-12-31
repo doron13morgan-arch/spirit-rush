@@ -571,7 +571,7 @@ const app = {
   },
 };
 
-const BUILD = '0.79';
+const BUILD = '0.80';
 function boot(restored) {
   app.state = loadSave(restored); logEvent('session', { build: BUILD, w: innerWidth, h: innerHeight, dpr: +(devicePixelRatio || 1).toFixed(1), level: (app.state.race || {}).level || 0, standalone: !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) });
   for (const id in CHARACTERS) { const im = new Image(); im.src = CHARACTERS[id].img; app.img[id] = im; const at = new Image(), load = () => { if (!at.src) at.src = 'assets/' + id + '-atlas.webp'; }; app.atlas[id] = at; if (app.state.char === id) load(); else setTimeout(load, 2500); } // your own spirit's sheet first; the other one (about 1 MB) follows once the title is up

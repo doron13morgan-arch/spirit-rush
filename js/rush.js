@@ -285,7 +285,7 @@ export class RivalRun {
     { const mem = (s.race.memory || {}).last, bots = this.racers.filter(q => !q.human); this.rival = full && bots.length ? (bots.find(q => mem && q.id === mem.id) || bots[(s.race.races || 0) % bots.length]) : null; this.rv = { passes: 0, lost: 0, hitThem: 0, hitMe: 0 }; this.quip = null; this.quipAt = -9; this.saidRival = false; this.musicOn = false; this.crowd = false; }
     for (const q of this.racers) if (!q.human && q.id === 'kuku' && this.rng() < 0.35) q.nap = 0.3 + this.rng() * 0.3; // now and then Kuku sleeps through "GO"
     this.fxs = []; this.traps = []; this.shots = []; this.bolts = []; this.breaks = []; this.pops = []; this.fxp.list.length = 0;
-    this.t = 0; this.goAt = 1e9; this.gems = 0; this.cut = null; this.unlocks = []; this.stretch = false; this.count = 3.4; this.ended = false; this.paused = false; this.acc = 0; this.firstBox = !s.rivalry.rushTaught; if (opts.teach) this.count = 0.9;
+    this.t = 0; this.goAt = 1e9; this.gems = 0; this.cut = null; this.unlocks = []; this.stretch = false; this.count = 3.4; this.ended = false; this.paused = false; this.acc = 0; this.firstBox = !s.rivalry.rushTaught; if (opts.teach) this.count = 0.9; this.intro = opts.teach || opts.auto ? 0 : 1.9; // the start: a close look at your racer, then the line-up and 3 2 1
     this.les = { hold: null, done: {}, miss: {}, said: {}, rate: 1 }; this.caption(opts.teach ? 'You run on your own. Beat the others to the gate.' : ''); this.setCue(null); this.finSaid = false; this.msg = null; this.paid = false; this.memoed = false; this.settled = null; this.newSkins = null; this.myCode = null; this.camY = 0; this.zoom = 1;
     $('run-result').hidden = true; $('run-paused').hidden = true;
     $('screen-run').classList.toggle('is-mirrored', !!s.settings.raceMirror); $('screen-run').classList.remove('is-ended'); $('screen-run').classList.toggle('is-teach', !!opts.teach);
@@ -297,6 +297,7 @@ export class RivalRun {
 
   // ---------- input ----------
   press(what) {
+    if (this.intro > 0.6 && this.running && !this.paused) { this.intro = 0.6; return; } // a tap skips the close-up
     if (!this.me || !this.running || this.ended || this.paused || this.count > 0.25) return; const m = this.me;
     if (this.opts.teach && this.les.hold) { const need = this.les.hold, ok = (need === 'jump' && what === 'jump') || (need === 'slide' && what === 'dive') || (need === 'item' && what === 'item'); if (!ok) { this.les.nudge = performance.now(); sfx.nope && sfx.nope(); return; } this.les.done[need] = this.les.done[need] || 'completed'; this.les.hold = null; this.setCue(null); this.caption(''); }
     else if (this.opts.teach && what === 'jump' && this.les.block) return; // after a miss, the next press waits for the right moment
@@ -569,6 +570,7 @@ export class RivalRun {
   }
   tick(dt) {
     if (this.opts.teach && !this.opts.auto) { dt = this.lesson(dt); if (!dt) return; }
+    if (this.intro > 0) { this.intro -= dt; return; }
     this.t += dt;
     if (this.count > 0) { const b = Math.ceil(this.count); this.count -= dt / 0.6; if (Math.ceil(this.count) !== b && this.count > 0) sfx.tap(); if (this.count <= 0) { sfx.ready(); if (this.goAt > this.t) this.goAt = this.t; } return; }
     if (this.ended) { for (const r of this.racers) this.move(r, dt); return; }
@@ -684,7 +686,7 @@ export class RivalRun {
     this.resPlace = place; this.resWon = won;
     $('run-res-title').textContent = teach ? `${nth[place]} place • Peach won back` : won ? 'You win!' : nth[place] + ' place';
     if (teach) { this.caption(''); this.setCue(null); }
-    $('run-res-list').innerHTML = order.map((r, i) => `<li class="${r.human ? 'is-me' : ''}"><b>${nth[i]}</b><span>${r.name}${r.human ? ' (you)' : ' · CPU'}</span><em>${r.done ? r.done.toFixed(1) + ' s' : 'still running'}</em></li>`).join('');
+    { const t0 = order[0].done; $('run-res-list').innerHTML = order.map((r, i) => `<li class="${r.human ? 'is-me' : ''}" style="--i:${i}"><b>${i + 1}<small>${['st', 'nd', 'rd', 'th'][i]}</small></b><i style="background-image:url(assets/r_${r.id}_${RACERS[r.id].anim.face[0]}.webp)"></i><span>${r.human ? (this.app.state.race.name || r.name) : r.name}<small>${r.human ? 'YOU · ' + RACERS[r.id].name : 'CPU'}</small></span><em>${r.done ? (i && t0 ? '+' + (r.done - t0).toFixed(1) + ' s' : clock(r.done)) : '—'}</em></li>`).join(''); } // the scoreboard: big place, face, name, time or gap
     $('run-res-reward').innerHTML = teach ? '' : `<b class="rw rw--c">+${S.reward || reward}<small>crystals</small></b><b class="rw rw--s">+1<small>seed</small></b>` + (S.xp ? `<b class="rw rw--x">+${S.xp}<small>pass XP</small></b>` : '');
     $('run-res-stats').innerHTML = [['Time', secs(me.done)], ['Best', secs(R.best[this.runKey]) + (newBest ? ' · new' : '')], ['Spirit Stars', me.st.stars || 0], ['Best flow', '×' + (me.st.flow || 0)], ['Opponents hit', me.st.hits], ['Obstacles avoided', me.st.dodges]].map(([k, v]) => `<span><small>${k}</small><b>${v}</b></span>`).join('');
     this.app.lobby.progress($('run-res-unlock'));
@@ -721,7 +723,8 @@ export class RivalRun {
       for (const l of [this.bolts, this.breaks, this.pops, this.fxs]) for (const b of l) b.t += dt; this.fxs = this.fxs.filter(f => f.t * 16 < f.a[2]);
       this.bolts = this.bolts.filter(b => b.t < 0.3); this.breaks = this.breaks.filter(b => b.t < 0.55); this.pops = this.pops.filter(b => b.t < 0.3);
       // camera: X follows your racer exactly; Y follows a smoothed line along the ground under you. Jumps, slides, hits, boosts and specials never move it.
-      const m = this.me; this.camY += (this.ground(m.x) - this.camY) * (1 - Math.exp(-Math.min(dt, 0.05) / 0.16)); this.kd = this.k; this.shX = 0; this.shY = 0;
+      const m = this.me; this.camY += (this.ground(m.x) - this.camY) * (1 - Math.exp(-Math.min(dt, 0.05) / 0.16)); { const q = Math.max(0, Math.min(1, (this.intro || 0) / 0.6)); this.iz = q * q * (3 - 2 * q); } this.kd = this.k * (1 + 0.85 * this.iz); this.shX = 0; this.shY = 0; // only before the countdown: the race itself keeps one scale
+      { const cnt = (this.intro > 0 || this.count > 0.3) && !this.opts.teach; if (cnt !== this.cntOn) { this.cntOn = cnt; $('screen-run').classList.toggle('is-count', cnt); } }
       if (m.rolling > 0 || String(!m.ground) !== $('run-dive').dataset.air) this.hud();
     }
     this.draw(now);
@@ -731,7 +734,7 @@ export class RivalRun {
   sx(x) { return this.W * this.camX() + (x - this.me.x) * this.kd + (this.shX || 0); }
   sy(y, x) { return this.gy - (this.ground(x) + y - this.camY) * this.kd + (this.shY || 0); } // y = height above the ground at x
   // the player sits further left on narrow screens, so at least 1.2 s of road shows at full boost
-  camX() { return (this.actL + RUSH.camX * this.actW) / this.W; } // your racer stays 29% across the active picture
+  camX() { return (this.actL + (RUSH.camX + (0.4 - RUSH.camX) * (this.iz || 0)) * this.actW) / this.W; } // your racer stays 29% across the active picture
   // a Course-pack painting, standing on the ground at world x by its measured anchor
   prop(ctx, id, x, lift = 0, squashY = 1) {
     const a = RACE_ASSETS[id], im = art(a.image); if (!ready(im)) return; const s = a.renderScale * this.kd, cx = (a.cell % a.cols) * CELL, cy = Math.floor(a.cell / a.cols) * CELL;
@@ -835,6 +838,7 @@ export class RivalRun {
       if (r.shield > 0 || r.bun) this.cell(ctx, 'shieldfront', 4 + Math.floor(now / 62) % 8, x, fy - ah * 0.5, ah * 2.3);
       if (r.stun > 0) this.cell(ctx, 'stun_impact', Math.floor(now / 62) % 8, x, fy - ah * 1.05, ah * 1.3);
       if (r.nap > 0 && this.t - this.goAt < r.nap || (this.count > 0 && r.id === 'kuku' && !r.human)) this.cell(ctx, 'sleep', 4 + Math.floor(now / 110) % 8, x + ah * 0.4 - this.racers.indexOf(r) * 52 * k, fy - ah * 1.2, ah * 0.9);
+      if (!r.human && !r.done && this.count <= 0 && !this.ended) { const ty = fy - ah - 16 * k, tx = x + 16 * k; ctx.globalAlpha = Math.min(0.9, r.fadeA === undefined ? 0.9 : r.fadeA); ctx.strokeStyle = '#FFF8E8'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 2 * k, fy - ah - 2 * k); ctx.lineTo(tx - 3, ty + 2); ctx.stroke(); ctx.font = '700 12px Nunito, Arial, sans-serif'; ctx.textAlign = 'left'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(56,37,29,.8)'; ctx.strokeText(r.name, tx, ty); ctx.fillStyle = '#FFF8E8'; ctx.fillText(r.name, tx, ty); ctx.textAlign = 'center'; ctx.globalAlpha = 1; } // who that is, as in kart racers
       if (r.warn > 0) { const wy = fy - ah - 24 * k; ctx.beginPath(); ctx.arc(x, wy, 14 * k, 0, Math.PI * 2); ctx.fillStyle = '#F3D34A'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke(); ctx.fillStyle = INK; ctx.font = `800 ${19 * k}px Nunito, Arial, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', x, wy + 1); ctx.textBaseline = 'alphabetic'; }
     }
     // ----- SLIDE, front half: a low blossom canopy on a heavy limb. It is solid from its underside to off the top of the screen, so the only way is under. -----
@@ -861,13 +865,18 @@ export class RivalRun {
     { const lead = this.places().find(q => !q.human && !q.done && this.sx(q.x) > W + 40); if (lead && !this.ended && this.count <= 0) { ctx.fillStyle = INK; ctx.font = '700 13px Nunito, Arial, sans-serif'; ctx.textAlign = 'right'; ctx.fillText(lead.name + ' ' + Math.round((lead.x - me.x) / H) + ' ahead ▶', W - 14, Hh * 0.2); ctx.textAlign = 'center'; } } // only the nearest thing that matters: who is ahead, off screen
     // action lettering: only the countdown and short call-outs, high on the screen; the course itself says what to do
     const big = (text, y, size, color, turn = -0.05) => { ctx.save(); ctx.translate(W / 2, y); ctx.rotate(calm ? 0 : turn); ctx.font = `400 ${size}px Bangers, Impact, sans-serif`; ctx.lineWidth = Math.max(4, size / 7); ctx.lineJoin = 'round'; ctx.strokeStyle = '#191714'; ctx.strokeText(text, 0, 0); ctx.fillStyle = color || '#FFF5DF'; ctx.fillText(text, 0, 0); ctx.restore(); };
-    if (this.count > 0 && !this.opts.teach) { // the roster: who is racing, yours first, while 3 2 1 counts
+    if (this.count > 0 && !(this.intro > 0) && !this.opts.teach) { // the roster: who is racing, yours first, while 3 2 1 counts
       const ids = [me, ...this.racers.filter(r => !r.human)], al = Math.min(1, this.count / 0.3), R0 = Math.min(30, this.safe.h * 0.075), ry = this.safe.t + this.safe.h * 0.28;
       ids.forEach((r, i) => { const rx = this.actL + this.actW * (0.2 + 0.2 * i); ctx.globalAlpha = al; ctx.fillStyle = r.human ? '#F6CB45' : '#FFF8E8'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(rx, ry, R0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         drawRacerCell(ctx, art, ready, r.id, 'face', 0, rx, ry + R0 * 0.78, R0 * 1.75, al); ctx.globalAlpha = al; ctx.font = `700 ${Math.round(R0 * 0.46)}px Fredoka, Arial, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; const tag = r.human ? 'YOU' : 'CPU', tw = ctx.measureText(tag).width + 12; ctx.fillStyle = r.human ? INK : '#FFF8E8'; roundRect(ctx, rx - tw / 2, ry + R0 + 3, tw, R0 * 0.62, 6); ctx.fill(); ctx.stroke(); ctx.fillStyle = r.human ? '#FFF8E8' : INK; ctx.fillText(tag, rx, ry + R0 + 5); ctx.globalAlpha = 1; });
       ctx.textBaseline = 'alphabetic';
     }
-    if (this.count > 0) { const n = Math.ceil(this.count - 0.3), q = (this.count - 0.3) % 1, pop = n > 0 ? 1 + Math.max(0, q - 0.75) * 1.6 : 1.1; big(n > 0 ? String(n) : 'GO!', Hh * (this.opts.teach ? 0.42 : 0.56), Math.min(100, Hh * 0.26) * pop, null, n % 2 ? 0.07 : -0.07); }
+    if (this.intro > 0 && this.iz > 0.05) { // name plate beside your racer while the picture is close
+      const al = Math.min(1, this.iz * 1.4), nm = (this.app.state.race.name || 'You'), sub = RACERS[me.id].name + ' · ' + RACERS[me.id].ultimate.name, px = this.sx(me.x) + 78 * k, py = this.gy - 62 * k;
+      ctx.globalAlpha = al; ctx.font = '700 22px Fredoka, Arial, sans-serif'; const w1 = ctx.measureText(nm).width; ctx.font = '700 13px Nunito, Arial, sans-serif'; const w2 = ctx.measureText(sub).width, pw = Math.max(w1, w2) + 28;
+      ctx.fillStyle = '#F6CB45'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; roundRect(ctx, px, py, pw, 54, 12); ctx.fill(); ctx.stroke(); ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = '700 22px Fredoka, Arial, sans-serif'; ctx.fillText(nm, px + 14, py + 7); ctx.font = '700 13px Nunito, Arial, sans-serif'; ctx.fillText(sub, px + 14, py + 33); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'center'; ctx.globalAlpha = 1;
+    }
+    if (this.count > 0 && !(this.intro > 0)) { const n = Math.ceil(this.count - 0.3), q = (this.count - 0.3) % 1, pop = n > 0 ? 1 + Math.max(0, q - 0.75) * 1.6 : 1.1; big(n > 0 ? String(n) : 'GO!', Hh * (this.opts.teach ? 0.42 : 0.56), Math.min(100, Hh * 0.26) * pop, null, n % 2 ? 0.07 : -0.07); }
     else if (this.msg && this.t < this.msg.until) big(this.msg.text, Math.max(64, Hh * 0.13), Math.min(24, Hh * 0.07), this.msg.color);
     if (this.quip && this.t < this.quip.until && !this.ended && this.count <= 0 && !(this.msg && this.t < this.msg.until)) { const q = this.quip, txt = (q.hello ? 'Your rival · ' : '') + RACERS[q.id].name + ': ' + q.text, ph = 28, cy = Math.max(64, Hh * 0.13) - 8; ctx.font = '800 14px Nunito, Arial, sans-serif'; const tw = ctx.measureText(txt).width, pw = tw + ph + 22, px = W / 2 - pw / 2; ctx.fillStyle = 'rgba(255,246,229,.94)'; ctx.strokeStyle = INK; ctx.lineWidth = 2; roundRect(ctx, px, cy - ph / 2, pw, ph, ph / 2); ctx.fill(); ctx.stroke(); drawRacerCell(ctx, art, ready, q.id, 'face', 0, px + ph / 2 + 2, cy + ph * 0.42, ph * 0.9); ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, px + ph + 8, cy + 1); ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; }
     if (this.cut && this.t - this.cut.at < 0.9 && !this.ended && !(this.msg && this.t < this.msg.until)) { // an ability: a short banner with the racer's face. The race carries on underneath.

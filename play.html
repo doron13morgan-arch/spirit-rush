@@ -909,7 +909,7 @@ body.contrast{--bg:#D0D1D8;--dim:#3d3d45;--soft:#E9E9EF}
     <div class="ru-text"><h2 id="ru-name"></h2><p class="rl-el" id="ru-elem"></p><p id="ru-ult"></p><div class="run-row"><button class="btn btn--go" id="ru-race">Race Now</button><button class="btn" id="ru-view">View Character</button></div></div>
     <i class="ru-rod"></i></div></div>
   <div class="run-over" id="run-paused" hidden><div class="run-card"><h2>Paused</h2><button class="btn btn--go" id="run-resume">Resume</button><button class="btn" id="run-assist">Cloud Skip assist: off</button><button class="btn" id="run-mirror">Swap sides (left-handed)</button><button class="btn" id="run-home">Return home</button></div></div>
-  <div class="run-over" id="run-result" hidden><div class="res-moment" id="res-moment" hidden></div><div class="run-card"><div class="res-a"><h2 id="run-res-title">You win!</h2><p id="run-res-line"></p><p id="run-res-reward"></p><ul id="run-res-awards" hidden></ul><p id="run-res-road"></p></div><div class="res-b"><div class="run-row"><button class="btn btn--go" id="run-again">Race Again</button><button class="btn" id="run-lobby-btn">Change Racer</button><button class="btn" id="run-home2">Return Home</button></div><details class="res-more"><summary>More</summary><p id="run-res-note"></p><ol id="run-res-list"></ol><div id="run-res-progress"></div><button class="btn" id="run-share" hidden>Send to a friend</button><p id="run-code" hidden><small>Your race code</small><code id="run-code-t"></code><button class="btn" id="run-code-copy">Copy</button></p><div id="run-res-stats"></div><div id="run-res-unlock" hidden></div></details></div></div></div>
+  <div class="run-over" id="run-result" hidden><div class="res-moment" id="res-moment" hidden></div><div class="run-card"><div class="res-a"><h2 id="run-res-title">You win!</h2><ol id="run-res-list"></ol></div><div class="res-b"><p id="run-res-line"></p><p id="run-res-reward"></p><ul id="run-res-awards" hidden></ul><p id="run-res-road"></p><div class="run-row"><button class="btn btn--go" id="run-again">Race Again</button><button class="btn" id="run-lobby-btn">Change Racer</button><button class="btn" id="run-home2">Return Home</button></div><details class="res-more"><summary>More</summary><p id="run-res-note"></p><div id="run-res-progress"></div><button class="btn" id="run-share" hidden>Send to a friend</button><p id="run-code" hidden><small>Your race code</small><code id="run-code-t"></code><button class="btn" id="run-code-copy">Copy</button></p><div id="run-res-stats"></div><div id="run-res-unlock" hidden></div></details></div></div></div>
 </section>
 <section class="screen" id="screen-words" hidden>
   <div class="wg-top"><button class="wg-round" id="wg-back" aria-label="Pause or leave">‹</button><h2>Word Garden</h2><small id="wg-level">Easy</small></div>
@@ -1252,6 +1252,23 @@ body #run-res-road{background:none;padding:0;margin:0 0 4px;font:700 15px/1.3 va
   body #screen-run .run-left{left:calc(12% - min(32px,8.5vw));bottom:calc(var(--sa-bottom, env(safe-area-inset-bottom, 0px)) + 56px - min(32px,8.5vw));flex-direction:row;align-items:center;gap:calc(20vw - min(64px,17vw))}
   body #screen-run .run-right{right:calc(12% - min(32px,8.5vw));bottom:calc(var(--sa-bottom, env(safe-area-inset-bottom, 0px)) + 56px - min(32px,8.5vw));gap:calc(20vw - min(64px,17vw));align-items:center}
 }
+
+/* build 0.80: kart-style start and scoreboard */
+#screen-run .run-left,#screen-run .run-right,#screen-run .run-place{transition:opacity .25s}
+#screen-run.is-count .run-left,#screen-run.is-count .run-right,#screen-run.is-count .run-place{opacity:0;pointer-events:none}
+body #run-res-list{list-style:none;margin:6px 0 8px;padding:0;display:flex;flex-direction:column;gap:4px}
+body #run-res-list li{display:grid;grid-template-columns:54px 46px 1fr auto;align-items:center;gap:8px;padding:0 12px 0 6px;height:50px;border-radius:12px;background:#3B2A22;color:#FFF8E8;overflow:hidden;animation:sbrow .32s both;animation-delay:calc(var(--i)*90ms)}
+body #run-res-list li:first-child{background:linear-gradient(180deg,#E9BE4C,#C99A2E);color:#2A1D16}
+body #run-res-list li.is-me{box-shadow:inset 0 0 0 3px #FFF8E8}
+body #run-res-list li b{font:400 34px/1 var(--font-action);letter-spacing:.02em;min-width:0;color:inherit;text-align:center}
+body #run-res-list li b small{font-size:15px;margin-left:1px}
+body #run-res-list li i{width:46px;height:46px;background-size:400% 400%;background-position:0 0;background-repeat:no-repeat;align-self:end}
+body #run-res-list li span{display:flex;flex-direction:column;font:700 17px/1.1 var(--font-display);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body #run-res-list li span small{font:800 11px/1.2 var(--font-body);letter-spacing:.05em;opacity:.75}
+body #run-res-list li em{font:800 14px/1 var(--font-body);font-style:normal}
+@keyframes sbrow{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){body #run-res-list li{animation:none}}
+@media (orientation:landscape) and (max-height:480px){body #run-res-list li{height:40px}body #run-res-list li b{font-size:27px}body #run-res-list li i{width:38px;height:38px}body #run-res-list{margin:2px 0}}
 </style>
 <script type="module" src="js/main.js"></script>
 </body>
