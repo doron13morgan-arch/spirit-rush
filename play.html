@@ -574,7 +574,7 @@ body.big{font-size:18px}
   <div class="pe-stage" id="pe-stage">
     <video id="pe-vid" muted playsinline webkit-playsinline preload="auto" poster="assets/wish_poster.webp" aria-label="A golden peach grows on the Spirit Tree. Pan Pan and Oni both want it. A bird takes it and flies to the gate."></video>
     <img id="pe-still" src="assets/standoff.webp" alt="Pan Pan and Oni stare each other down" hidden>
-    <h2 id="pe-q">A golden peach.</h2>
+    <h2 id="pe-q">The golden peach</h2>
     <button class="pe-pick pe-pick--p" data-char="panther" hidden><b>Pan Pan</b><small>Lightning</small></button>
     <button class="pe-pick pe-pick--o" data-char="oni" hidden><b>Oni</b><small>Fire</small></button>
     <button class="pe-skip" id="pe-skip" type="button">Skip ›</button>
@@ -909,7 +909,7 @@ body.contrast{--bg:#D0D1D8;--dim:#3d3d45;--soft:#E9E9EF}
     <div class="ru-text"><h2 id="ru-name"></h2><p class="rl-el" id="ru-elem"></p><p id="ru-ult"></p><div class="run-row"><button class="btn btn--go" id="ru-race">Race Now</button><button class="btn" id="ru-view">View Character</button></div></div>
     <i class="ru-rod"></i></div></div>
   <div class="run-over" id="run-paused" hidden><div class="run-card"><h2>Paused</h2><button class="btn btn--go" id="run-resume">Resume</button><button class="btn" id="run-assist">Cloud Skip assist: off</button><button class="btn" id="run-mirror">Swap sides (left-handed)</button><button class="btn" id="run-home">Return home</button></div></div>
-  <div class="run-over" id="run-result" hidden><div class="res-moment" id="res-moment" hidden></div><div class="run-card"><div class="res-a"><h2 id="run-res-title">You win!</h2><p id="run-res-line"></p><ul id="run-res-awards" hidden></ul><p id="run-res-road"></p><ol id="run-res-list"></ol><p id="run-res-reward"></p><p id="run-code" hidden><small>Your race code</small><code id="run-code-t"></code><button class="btn" id="run-code-copy">Copy</button></p></div><div class="res-b"><div class="run-row"><button class="btn btn--go" id="run-again">Race Again</button><button class="btn" id="run-share" hidden>Send to a friend</button><button class="btn" id="run-lobby-btn">Change Racer</button><button class="btn" id="run-home2">Return Home</button></div><details class="res-more"><summary>Race details</summary><div id="run-res-stats"></div><div id="run-res-unlock" hidden></div></details></div></div></div>
+  <div class="run-over" id="run-result" hidden><div class="res-moment" id="res-moment" hidden></div><div class="run-card"><div class="res-a"><h2 id="run-res-title">You win!</h2><p id="run-res-line"></p><p id="run-res-reward"></p><ul id="run-res-awards" hidden></ul><p id="run-res-road"></p></div><div class="res-b"><div class="run-row"><button class="btn btn--go" id="run-again">Race Again</button><button class="btn" id="run-lobby-btn">Change Racer</button><button class="btn" id="run-home2">Return Home</button></div><details class="res-more"><summary>More</summary><p id="run-res-note"></p><ol id="run-res-list"></ol><div id="run-res-progress"></div><button class="btn" id="run-share" hidden>Send to a friend</button><p id="run-code" hidden><small>Your race code</small><code id="run-code-t"></code><button class="btn" id="run-code-copy">Copy</button></p><div id="run-res-stats"></div><div id="run-res-unlock" hidden></div></details></div></div></div>
 </section>
 <section class="screen" id="screen-words" hidden>
   <div class="wg-top"><button class="wg-round" id="wg-back" aria-label="Pause or leave">‹</button><h2>Word Garden</h2><small id="wg-level">Easy</small></div>
@@ -1189,10 +1189,10 @@ body .nav button{min-width:0;padding-left:2px;padding-right:2px}
 @media (min-aspect-ratio:3/4){#pe-vid,#pe-still{min-width:0;object-fit:contain}}
 #pe-still[hidden],.pe-pick[hidden],.pe-skip[hidden]{display:none!important}
 #screen-select #pe-q{position:absolute;left:50%;top:calc(var(--sa-top, env(safe-area-inset-top, 0px)) + 14px);transform:translateX(-50%);margin:0;padding:8px 18px;min-height:0;width:max-content;max-width:92%;border-radius:999px;background:rgba(255,248,232,.94);box-shadow:0 3px 0 rgba(56,37,29,.28);font:700 clamp(20px,5.6vw,28px)/1.15 var(--font-display);color:var(--ink-primary);z-index:3}
-#screen-select .pe-cap{position:absolute;left:50%;bottom:calc(var(--sa-bottom, env(safe-area-inset-bottom, 0px)) + 14px);transform:translateX(-50%);margin:0;padding:7px 16px;min-height:0;width:max-content;max-width:92%;border-radius:999px;background:rgba(255,248,232,.94);font:700 15px/1.3 var(--font-body);color:var(--ink-primary);z-index:3}
+#screen-select .pe-cap{text-align:center;white-space:normal;border-radius:18px;position:absolute;left:50%;bottom:calc(var(--sa-bottom, env(safe-area-inset-bottom, 0px)) + 14px);transform:translateX(-50%);margin:0;padding:7px 16px;min-height:0;width:max-content;max-width:92%;border-radius:999px;background:rgba(255,248,232,.94);font:700 15px/1.3 var(--font-body);color:var(--ink-primary);z-index:3}
 #screen-select .pe-cap:empty{display:none}
 #screen-select .pe-pick{position:absolute;left:50%!important;right:auto!important;bottom:auto;transform:translateX(-50%);width:min(70%,300px);min-height:60px;z-index:3;display:flex;gap:10px;justify-content:center;align-items:baseline;font:700 22px/1 var(--font-display)}
-#screen-select .pe-pick--p{top:39%}#screen-select .pe-pick--o{top:86%}
+#screen-select .pe-pick--p{top:39%}#screen-select .pe-pick--o{top:78%}
 #screen-select .pe-pick:active{transform:translateX(-50%) translateY(3px)}
 .pe-skip{position:absolute;right:12px;bottom:calc(var(--sa-bottom, env(safe-area-inset-bottom, 0px)) + 60px);z-index:3;padding:8px 14px;border-radius:999px;border:0;background:rgba(31,20,36,.55);color:#fff;font:700 14px/1 var(--font-body)}
 
@@ -1211,6 +1211,25 @@ body .nav button{min-width:0;padding-left:2px;padding-right:2px}
 .crs--road em{background:#F6CB45}
 .crs.is-locked i{filter:grayscale(.85) brightness(.62)}.crs.is-locked em{background:rgba(31,20,36,.82);color:#fff}.crs.is-locked strong{color:var(--ink-secondary)}
 .crs-note{margin-top:10px;font:600 13px/1.35 var(--font-body);color:var(--ink-body)}
+
+/* build 0.73: a short results card. The place, one line, what you won, the three stars, what is next. Everything else is under More. */
+body #run-res-line{font:700 16px/1.3 var(--font-body);color:var(--ink-body);margin:2px 0 8px}
+body #run-res-reward{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.rw{display:flex;flex-direction:column;align-items:center;min-width:82px;padding:8px 12px 7px;border-radius:14px;background:#FFF8E8;box-shadow:inset 0 0 0 2px rgba(56,37,29,.18);font:700 22px/1 var(--font-display);color:var(--ink-primary)}
+.rw small{margin-top:3px;font:800 11px/1 var(--font-body);color:var(--ink-body);text-transform:uppercase;letter-spacing:.04em}
+.rw--c{background:#EFE6FA}.rw--s{background:#E3F1DE}.rw--x{background:#FBEFC9}
+body #run-res-awards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:0;background:none;margin:0 0 8px}
+body #run-res-awards li{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:12px;background:#F1E4C8;text-align:center;font:700 12px/1.2 var(--font-body);min-height:0}
+body #run-res-awards li em{display:none}body #run-res-awards li .aw-star{font-size:24px;line-height:1}
+body #run-res-awards li.aw-head{grid-column:1 / -1;background:none;padding:0 0 2px;font:700 15px/1.2 var(--font-display)}
+body #run-res-awards li.aw-next{display:none}body #run-res-awards li.aw-got{grid-column:1 / -1;background:#DCEBD8}
+body #run-res-awards li:not(.is-on):not(.aw-head):not(.aw-got){opacity:.62}
+body #run-res-road{background:none;padding:0;margin:0 0 4px;font:700 15px/1.3 var(--font-body)}body #run-res-road .res-pass{display:block;margin-bottom:4px;padding:6px 10px;border-radius:10px;background:#DCEBD8;color:#2F6B57}
+.res-more #run-res-note,.res-more #run-res-progress p{margin:6px 0;font:600 13px/1.35 var(--font-body);color:var(--ink-body);text-align:left}
+.res-more #run-share{width:100%;margin:6px 0}
+
+/* build 0.74: on a wide screen your place rides on the tracker at the bottom, so the corner label is not needed */
+@media (min-aspect-ratio:5/4){#screen-run .run-place{visibility:hidden}}
 </style>
 <script type="module" src="js/main.js"></script>
 </body>

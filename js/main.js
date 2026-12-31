@@ -198,10 +198,10 @@ const app = {
   peachReset() {
     clearTimeout(this.peT); clearTimeout(this.peT2); const v = $('pe-vid'), still = $('pe-still'), picks = document.querySelectorAll('#pe-stage .pe-pick'), CUT = 4.4; this.peOver = false;
     const say = (q, cap) => { $('pe-q').textContent = q; $('pe-cap').textContent = cap || ''; };
-    const choose = () => { if (this.peChoosing) return; this.peChoosing = true; clearTimeout(this.peT); try { v.pause(); } catch (e) { /* not playing */ } v.ontimeupdate = null; still.hidden = false; picks.forEach(b => { b.hidden = false; }); $('pe-skip').hidden = true; say('Who gets the peach?', 'Tap who you race as.'); };
-    this.peChoosing = false; still.hidden = true; picks.forEach(b => { b.hidden = true; }); $('pe-skip').hidden = false; $('pe-skip').onclick = () => { sfx.tap(); choose(); }; say('A golden peach.', 'It grows once on the Spirit Tree.');
+    const choose = () => { if (this.peChoosing) return; this.peChoosing = true; clearTimeout(this.peT); try { v.pause(); } catch (e) { /* not playing */ } v.ontimeupdate = null; still.hidden = false; picks.forEach(b => { b.hidden = false; }); $('pe-skip').hidden = true; say('Pick your racer', 'You play as them. The other one races against you.'); };
+    this.peChoosing = false; still.hidden = true; picks.forEach(b => { b.hidden = true; }); $('pe-skip').hidden = false; $('pe-skip').onclick = () => { sfx.tap(); choose(); }; say('The golden peach', 'One grows each year on the Spirit Tree.');
     if (document.documentElement.hasAttribute('data-calm')) return choose();
-    const start = () => { if (this.peChoosing) return; try { v.currentTime = 0; } catch (e) { /* not seekable yet */ } v.ontimeupdate = () => { if (v.currentTime >= 2.2 && v.currentTime < CUT) $('pe-cap').textContent = 'Pan Pan and Oni both want it.'; if (v.currentTime >= CUT) choose(); }; const pl = v.play(); if (pl && pl.catch) pl.catch(() => choose()); };
+    const start = () => { if (this.peChoosing) return; try { v.currentTime = 0; } catch (e) { /* not seekable yet */ } v.ontimeupdate = () => { if (v.currentTime >= 2.2 && v.currentTime < CUT) $('pe-cap').textContent = 'Pan Pan and Oni both want it. Only one can have it.'; if (v.currentTime >= CUT) choose(); }; const pl = v.play(); if (pl && pl.catch) pl.catch(() => choose()); };
     if (this.peBlob) start(); else if (!this.peLoading) { this.peLoading = true; fetch('assets/wish.mp4').then(r => (r.ok ? r.blob() : Promise.reject(new Error('HTTP ' + r.status)))).then(b => { this.peBlob = URL.createObjectURL(b); v.src = this.peBlob; v.load(); if (this.screen === 'select') start(); }).catch(() => choose()); }
     this.peT = setTimeout(() => { if (!this.peChoosing && (v.paused || v.currentTime < 0.2)) choose(); }, 6000); // the film never started: go to the choice
   },
@@ -209,11 +209,11 @@ const app = {
     const v = $('pe-vid'), name = char === 'oni' ? 'Oni' : 'Pan Pan'; let over = false; clearTimeout(this.peT);
     const end = () => { if (over) return; over = true; clearTimeout(this.peT2); v.ontimeupdate = null; v.onended = null; try { v.pause(); } catch (e) { /* stopped */ } if (this.screen === 'select') done(); };
     document.querySelectorAll('#pe-stage .pe-pick').forEach(b => { b.hidden = true; }); $('pe-skip').hidden = false; $('pe-skip').onclick = () => { sfx.tap(); end(); };
-    $('pe-q').textContent = 'A bird took it!'; $('pe-cap').textContent = `${name} gives chase.`;
+    $('pe-q').textContent = 'A bird stole the peach!'; $('pe-cap').textContent = `First to the gate wins it back. Run, ${name}!`;
     const ok = this.peBlob && v.readyState >= 1 && !document.documentElement.hasAttribute('data-calm');
     if (!ok) { this.peT2 = setTimeout(end, 1600); return; }
     $('pe-still').hidden = true; try { v.currentTime = 4.56; } catch (e) { /* stays where it paused */ }
-    v.ontimeupdate = () => { if (v.currentTime >= 8.3) { $('pe-q').textContent = 'Chase it to the gate.'; $('pe-cap').textContent = ''; } }; v.onended = end;
+    v.ontimeupdate = () => { if (v.currentTime >= 8.3) { $('pe-q').textContent = 'How to play'; $('pe-cap').textContent = 'You run on your own. Tap Jump and Slide to dodge.'; } }; v.onended = end;
     const pl = v.play(); if (pl && pl.catch) pl.catch(end); this.peT2 = setTimeout(end, 8000);
   },
   replayOpening() { this.closeSheet && this.closeSheet(); this.tourEnd(true); this.run.stop(); this.peachPractice = true; this.peachReset(); this.show('select'); },
@@ -550,7 +550,7 @@ const app = {
         <button class="row" data-act="name"><span><strong>Your name</strong><small>Shown on the leaderboard and on codes you send</small></span><em>${this.state.race.name || 'Set'}</em></button>
         <button class="row" data-act="playlog"><span><strong>Play log</strong><small>Kept on this device only. Share it if you are helping test.</small></span><em>Open</em></button>
         <button class="row" data-act="erase"><span><strong>Erase save</strong><small>Start over from the title screen</small></span><em>Asks first</em></button></div>
-        <h3>About this build</h3><p>Build 0.70. The music is an original jazz loop made in the browser, a stand-in until recorded music exists. ${(window.__artFails || []).length ? 'Art that failed to load on this device: ' + window.__artFails.join(', ') + '.' : 'All art asked for so far has loaded on this device.'} Characters, tiles, crops, scenery, effects and the Yin-Yang artwork are MKYŌ's own art. The race uses MKYŌ's Rush and Course sheets; the earlier battle paintings are kept but unused; the attack and standoff clips were animated from those paintings with Higgsfield as 480p drafts. Companions, decorations and all sounds are temporary stand-ins made in code. Music, online play and purchases are not in this build. Progress is saved in this browser only.</p>`,
+        <h3>About this build</h3><p>Build 0.74. The music is an original jazz loop made in the browser, a stand-in until recorded music exists. ${(window.__artFails || []).length ? 'Art that failed to load on this device: ' + window.__artFails.join(', ') + '.' : 'All art asked for so far has loaded on this device.'} Characters, tiles, crops, scenery, effects and the Yin-Yang artwork are MKYŌ's own art. The race uses MKYŌ's Rush and Course sheets; the earlier battle paintings are kept but unused; the attack and standoff clips were animated from those paintings with Higgsfield as 480p drafts. Companions, decorations and all sounds are temporary stand-ins made in code. Music, online play and purchases are not in this build. Progress is saved in this browser only.</p>`,
       actions: [{ label: 'Close' }],
       onOpen: root => {
         root.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => { st[b.dataset.set] = !st[b.dataset.set]; this.applySettings(); this.save(); sfx.tap(); this.openSettings(); }));
@@ -571,7 +571,7 @@ const app = {
   },
 };
 
-const BUILD = '0.70';
+const BUILD = '0.74';
 function boot(restored) {
   app.state = loadSave(restored); logEvent('session', { build: BUILD, w: innerWidth, h: innerHeight, dpr: +(devicePixelRatio || 1).toFixed(1), level: (app.state.race || {}).level || 0, standalone: !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) });
   for (const id in CHARACTERS) { const im = new Image(); im.src = CHARACTERS[id].img; app.img[id] = im; const at = new Image(), load = () => { if (!at.src) at.src = 'assets/' + id + '-atlas.webp'; }; app.atlas[id] = at; if (app.state.char === id) load(); else setTimeout(load, 2500); } // your own spirit's sheet first; the other one (about 1 MB) follows once the title is up
@@ -581,7 +581,7 @@ function boot(restored) {
   if (saveTrouble) app.notify.push({ type: 'warning', title: 'Not saved', description: 'This browser is not storing progress.', duration: 2000 });
   app.applySettings();
   $('hud-seed-pill').prepend(tileIcon('seed', 18)); $('hud-crystal-pill').prepend(tileIcon('crystal', 18));
-  $('tt-start').textContent = app.state.char ? 'Continue' : 'Play'; $('op-ver').textContent = 'Build 0.70';
+  $('tt-start').textContent = app.state.char ? 'Continue' : 'Play'; $('op-ver').textContent = 'Build 0.74';
 
   document.addEventListener('pointerdown', () => { unlockAudio(); if (app.screen === 'home' && !playing()) startMusic('garden'); }, { passive: true });
   $('tt-start').addEventListener('click', () => { sfx.tap(); if (app.state.char && app.state.race.taught) { app.show('home'); app.nextStory(); } else { app.peachReset(); app.show('select'); } });

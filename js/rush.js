@@ -219,7 +219,7 @@ export class RivalRun {
     this.canvas.width = Math.round(w * this.dpr); this.canvas.height = Math.round(h * this.dpr);
     this.k = Math.min(h / RUSH.viewH, w / (this.tall ? 700 : RUSH.minViewW)); // upright: the view is pulled back so the road ahead stays in sight
     this.zoom = this.zoom || 1; this.kd = this.k * this.zoom;
-    this.gy = h * RUSH.groundAt;
+    this.gy = h * RUSH.groundAt; this.sab = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sa-bottom')) || 0;
   }
 
   // ---------- the ground: one smooth curve, used by drawing and by collision alike ----------
@@ -280,7 +280,7 @@ export class RivalRun {
     for (const q of this.racers) if (!q.human && q.id === 'kuku' && this.rng() < 0.35) q.nap = 0.3 + this.rng() * 0.3; // now and then Kuku sleeps through "GO"
     this.fxs = []; this.traps = []; this.shots = []; this.bolts = []; this.breaks = []; this.pops = []; this.fxp.list.length = 0;
     this.t = 0; this.goAt = 1e9; this.gems = 0; this.cut = null; this.unlocks = []; this.stretch = false; this.count = 3.4; this.ended = false; this.paused = false; this.acc = 0; this.firstBox = !s.rivalry.rushTaught; if (opts.teach) this.count = 0.9;
-    this.les = { hold: null, done: {}, miss: {}, said: {}, rate: 1 }; this.caption(opts.teach ? 'You run automatically. Reach the gate.' : ''); this.setCue(null); this.finSaid = false; this.msg = null; this.paid = false; this.memoed = false; this.settled = null; this.newSkins = null; this.myCode = null; this.camY = 0; this.zoom = 1;
+    this.les = { hold: null, done: {}, miss: {}, said: {}, rate: 1 }; this.caption(opts.teach ? 'You run on your own. Beat the others to the gate.' : ''); this.setCue(null); this.finSaid = false; this.msg = null; this.paid = false; this.memoed = false; this.settled = null; this.newSkins = null; this.myCode = null; this.camY = 0; this.zoom = 1;
     $('run-result').hidden = true; $('run-paused').hidden = true;
     $('screen-run').classList.toggle('is-mirrored', !!s.settings.raceMirror); $('screen-run').classList.remove('is-ended'); $('screen-run').classList.toggle('is-teach', !!opts.teach);
     this.layout(); this.camY = this.ground(0); this.hud();
@@ -558,7 +558,7 @@ export class RivalRun {
     if (a) { const d = a.edge - m.x, word = a.kind === 'jump' ? 'Tap Jump to clear the log.' : 'Tap Slide to go underneath.';
       if (d <= 0) { a.taught = true; L.block = false; const doing = a.kind === 'jump' ? !m.ground || m.buffer > 0 : m.slide > 0; if (!doing) { L.hold = a.kind; this.setCue(a.kind); this.caption(word); return 0; } L.done[a.kind] = L.done[a.kind] || 'completed'; this.caption(''); }
       else if (d < RUSH.speed * 1.6) { this.caption(word); return dt * Math.max(0.35, d / (RUSH.speed * 1.6)); } }
-    else if (!m.item && L.done.item && this.capWas !== 'Reach the gate to restore the island.') this.caption('Reach the gate to restore the island.');
+    else if (!m.item && L.done.item && this.capWas !== 'Reach the gate to restore the island.') this.caption('Reach the gate to win back the peach.');
     return dt;
   }
   tick(dt) {
@@ -657,26 +657,29 @@ export class RivalRun {
     if (me.bunBlocked) note = `Your bun blocked ${me.bunBlocked === 'The course' ? 'a fireball' : me.bunBlocked + "'s hit"}. ` + note;
     const nextN = playLevel(R), nextDef = nextN ? roadAt(nextN) : null, stars = def && lvl <= BUILT_LEVELS ? starsOf(R, lvl) : 0;
     let road = '';
-    if (teach) road = this.opts.practice ? 'Practice only. Nothing was spent or earned.' : 'Level 2 open. Finish to advance. Stars earn outfits.';
+    if (teach) road = this.opts.practice ? 'Practice only. Nothing was spent or earned.' : 'That is the game: win races to earn crystals and seeds. Seeds grow power-ups in your garden.';
     else if (def && lvl <= BUILT_LEVELS) road = (S.firstFinish ? `${def.reward}: ${def.opens}` : '') + (S.sample ? (S.firstFinish ? ' · ' : '') + 'Kuku left 2 Cloud Wheat in the pantry' : '');
     const awardLvl = teach ? 1 : lvl, aDef = roadAt(awardLvl), now_ = R.stars[awardLvl] || {}, held = S.held || now_;
     const awards = aDef && awardLvl <= BUILT_LEVELS && !this.freeRun ? [['f', 'Finished the race', 'Reach the gate'], ['g', aDef.did || aDef.goal, aDef.goal], ['w', 'Finished first', 'Finish first on a replay']].map(([k, done, todo]) => `<li class="${now_[k] ? 'is-on' : ''}"><i class="aw-star" aria-hidden="true">${now_[k] ? '★' : '☆'}</i><span>${now_[k] ? done : todo}</span><em>${now_[k] ? (held[k] ? 'Kept' : 'New') : 'Not yet'}</em></li>`).join('') : '';
     const haveN = aDef ? starsOf(R, awardLvl) : 0, openMsg = S.firstFinish && nextN ? ` • Level ${nextN} open` : '';
     const nc = nextN ? null : freeCourse(R), nb = nc ? bestOn(R, nc) : 0, left = nextN ? null : starsLeft(R);
     const ahead = nextN ? `Next: Level ${nextN} · ${courseOf(nextDef.course).name} · earn ${nextDef.reward.charAt(0).toLowerCase() + nextDef.reward.slice(1)}` : `Next: ${courseOf(nc).name} · ${nb ? 'beat your best ' + clock(nb) : 'set your first time'}` + (left ? `</b><button class="res-replay" data-replay="${left.n}">${left.miss.length} star${left.miss.length === 1 ? '' : 's'} left on Level ${left.n} · Replay</button><b>` : '');
-    $('run-res-line').textContent = teach ? road : note;
+    let brief = ''; if (!teach) { const rv = this.rival, t = me.done ? clock(me.done) : ''; const d = (a, b) => Math.abs(a - b).toFixed(2); brief = won ? (this.pb && this.pb.prev && this.pb.t < this.pb.prev ? 'New best time!' : 'You won!') : rv && rv.done && me.done ? (order.indexOf(me) < order.indexOf(rv) ? `You beat ${rv.name} by ${d(rv.done, me.done)} s` : `${rv.name} beat you by ${d(me.done, rv.done)} s`) : first.done && me.done ? `${first.name} won by ${d(me.done, first.done)} s` : ''; brief = [t, brief].filter(Boolean).join(' · '); }
+    $('run-res-line').textContent = teach ? road : brief; $('run-res-note').textContent = teach ? '' : note;
     const nx = nextStarReward(R), starLine = (S.starGot && S.starGot.length ? `<li class="aw-got">${totalStars(R)} stars • You earned ${S.starGot.join(' and ')}!</li>` : '') + (nx ? `<li class="aw-next">${nx.need} more star${nx.need === 1 ? '' : 's'} for ${nx.name}</li>` : '');
     $('run-res-awards').innerHTML = awards ? `<li class="aw-head"><b>${haveN}/3 stars${openMsg}</b></li>` + awards + starLine : ''; $('run-res-awards').hidden = !awards;
-    const pa = passAt(R), passLine = S.xp ? `<span class="res-pass">+${S.xp} Pass XP · Tier ${pa.tier}${pa.next ? ` · ${PASS_STEP - pa.into} XP to ${passName(pa.next)}` : ' · pass complete'}${S.passGot && S.passGot.length ? `<b>Pass reward: ${S.passGot.join(', ')}!</b>` : ''}</span>` : '';
-    const mi = missionAt(R), misLine = S.misGot ? `<span class="res-pass"><b>Mission set ${S.misGot.rank} complete · +${S.misGot.pay} crystals${S.misGot.title ? ` · title "${S.misGot.title}"` : ''}</b></span>` : mi.set && !teach ? `<span class="res-pass">Missions: ${mi.tasks.map(t => `${t.text} ${t.have}/${t.n}`).join(' · ')}</span>` : '';
-    const huntLine = S.huntGot ? `<span class="res-pass">${S.huntGot.done ? `<b>Word found: ${S.huntGot.word} · +${S.huntGot.pay} crystals</b>` : `Word hunt: ${S.huntGot.word.split('').map((ch, i) => i < S.huntGot.got ? ch : '_').join(' ')}`}</span>` : '';
-    $('run-res-road').innerHTML = passLine + misLine + huntLine + (teach ? (S.gotSeed ? '<span>+1 Cloud Wheat seed • Grow wheat for a shield bun.</span>' : '') : `${road ? `<span>${road}</span>` : ''}<b>${ahead}</b>`);
+    const pa = passAt(R), mi = missionAt(R);
+    const earned = [S.passGot && S.passGot.length ? `Pass reward: ${S.passGot.join(', ')}` : '', S.misGot ? `Mission set ${S.misGot.rank} done · +${S.misGot.pay} crystals${S.misGot.title ? ` · title “${S.misGot.title}”` : ''}` : '', S.huntGot && S.huntGot.done ? `Word found: ${S.huntGot.word} · +${S.huntGot.pay} crystals` : ''].filter(Boolean).map(t => `<span class="res-pass"><b>${t}</b></span>`).join('');
+    const progress = [S.xp ? `Spirit Pass: tier ${pa.tier}${pa.next ? `, ${PASS_STEP - pa.into} XP to ${passName(pa.next)}` : ', complete'}` : '', mi.set && !teach ? 'Missions: ' + mi.tasks.map(t => `${t.text} ${t.have}/${t.n}`).join(' · ') : '', S.huntGot && !S.huntGot.done ? 'Word hunt: ' + S.huntGot.word.split('').map((ch, i) => i < S.huntGot.got ? ch : '_').join(' ') : ''].filter(Boolean);
+    $('run-res-progress').innerHTML = progress.map(t => `<p>${t}</p>`).join('');
+    const passLine = earned, misLine = '', huntLine = '';
+    $('run-res-road').innerHTML = passLine + misLine + huntLine + (teach ? (S.gotSeed ? '<span>+1 Cloud Wheat seed • Grow wheat for a shield bun.</span>' : '') : `${road ? `<span class="res-pass"><b>Unlocked: ${road.split(':')[0].split(' · ')[0]}</b></span>` : ''}<b>${ahead}</b>`); if (road && !teach) $('run-res-note').textContent = (note + ' ' + road).trim();
     $('run-result').classList.toggle('is-teach', teach); $('run-again').textContent = teach || (S.firstFinish && nextN) ? 'Next Race' : this.rematch ? `Rematch ${this.rematch.name} · lost by ${this.rematch.by.toFixed(2)} s` : nextN ? 'Retry' : 'Next Race'; if (this.rematch && (teach || (S.firstFinish && nextN))) this.rematch = null; $('run-home2').textContent = teach && S.gotSeed ? 'Plant wheat' : 'Garden';
     this.resPlace = place; this.resWon = won;
-    $('run-res-title').textContent = teach ? `${nth[place]} place • Island restored` : won ? 'You win!' : nth[place] + ' place';
+    $('run-res-title').textContent = teach ? `${nth[place]} place • Peach won back` : won ? 'You win!' : nth[place] + ' place';
     if (teach) { this.caption(''); this.setCue(null); }
     $('run-res-list').innerHTML = order.map((r, i) => `<li class="${r.human ? 'is-me' : ''}"><b>${nth[i]}</b><span>${r.name}${r.human ? ' (you)' : ' · CPU'}</span><em>${r.done ? r.done.toFixed(1) + ' s' : 'still running'}</em></li>`).join('');
-    $('run-res-reward').textContent = teach ? '' : `+${S.reward || reward} Spirit Crystals · +1 seed` + (D.mult > 1 ? ` (${D.name} ×${D.mult})` : '');
+    $('run-res-reward').innerHTML = teach ? '' : `<b class="rw rw--c">+${S.reward || reward}<small>crystals</small></b><b class="rw rw--s">+1<small>seed</small></b>` + (S.xp ? `<b class="rw rw--x">+${S.xp}<small>pass XP</small></b>` : '');
     $('run-res-stats').innerHTML = [['Time', secs(me.done)], ['Best', secs(R.best[this.runKey]) + (newBest ? ' · new' : '')], ['Spirit Stars', me.st.stars || 0], ['Best flow', '×' + (me.st.flow || 0)], ['Opponents hit', me.st.hits], ['Obstacles avoided', me.st.dodges]].map(([k, v]) => `<span><small>${k}</small><b>${v}</b></span>`).join('');
     this.app.lobby.progress($('run-res-unlock'));
     setTimeout(() => { if (this.app.screen !== 'run' || !this.ended) return; const show = () => { $('run-result').hidden = false; this.moments(); }; if (this.unlocks.length) this.app.lobby.celebrate(this.unlocks, show); else show(); }, 2600); // the podium first, then the card
@@ -712,8 +715,8 @@ export class RivalRun {
       for (const l of [this.bolts, this.breaks, this.pops, this.fxs]) for (const b of l) b.t += dt; this.fxs = this.fxs.filter(f => f.t * 16 < f.a[2]);
       this.bolts = this.bolts.filter(b => b.t < 0.3); this.breaks = this.breaks.filter(b => b.t < 0.55); this.pops = this.pops.filter(b => b.t < 0.3);
       // camera: follows the lie of the land a little ahead of the player, never the player's own jumps
-      const m = this.me, aim = Math.min(this.ground(m.x + 120), this.ground(m.x + 320)) + (m.plat ? m.plat.y * 0.3 : 0);
-      this.camY += (aim - this.camY) * Math.min(1, dt * 2.2);
+      const m = this.me, aim = Math.min(this.ground(m.x + 90), this.ground(m.x + 240)) + (m.plat ? m.plat.y * 0.45 : 0) + Math.max(0, m.y - H * 1.2) * 0.45; // the camera rides up with a high jump or a rooftop, as well as with the land
+      this.camY += (aim - this.camY) * Math.min(1, dt * 3.2);
       this.zoom += ((m.dash > 0 || m.ult > 0 ? 0.95 : 1) - this.zoom) * Math.min(1, dt * 3); this.kd = this.k * this.zoom;
       if (m.rolling > 0 || String(!m.ground) !== $('run-dive').dataset.air) this.hud();
     }
@@ -724,7 +727,7 @@ export class RivalRun {
   sx(x) { return this.W * this.camX() + (x - this.me.x) * this.kd; }
   sy(y, x) { return this.gy - (this.ground(x) + y - this.camY) * this.kd; } // y = height above the ground at x
   // the player sits further left on narrow screens, so at least 1.2 s of road shows at full boost
-  camX() { return Math.max(0.1, Math.min(this.tall ? 0.22 : RUSH.camX, 1 - RUSH.lookH * H * this.kd / this.W)); }
+  camX() { return Math.max(0.2, Math.min(this.tall ? 0.22 : RUSH.camX, 1 - RUSH.lookH * H * this.kd / this.W)); }
   // a Course-pack painting, standing on the ground at world x by its measured anchor
   prop(ctx, id, x, lift = 0, squashY = 1) {
     const a = RACE_ASSETS[id], im = art(a.image); if (!ready(im)) return; const s = a.renderScale * this.kd, cx = (a.cell % a.cols) * CELL, cy = Math.floor(a.cell / a.cols) * CELL;
@@ -840,9 +843,14 @@ export class RivalRun {
     for (const f of this.fxs) { const fxX = f.follow ? f.follow.x + f.dx : f.x, yy = f.follow ? f.follow.y + f.y : f.y; if (vis(fxX, 300)) this.cell(ctx, f.a[0], f.a[1] + Math.min(f.a[2] - 1, Math.floor(f.t * 16)), this.sx(fxX), this.sy(yy, fxX), f.size * k); }
     this.fxp.draw(ctx);
     // ----- race tracker -----
-    const bx = W * 0.3, bw = W * 0.4, by = 24; ctx.strokeStyle = 'rgba(58,36,22,.25)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + bw, by); ctx.stroke();
+    // On a wide screen the tracker sits at the bottom, between the two sets of buttons, with your place on your marker. Upright it stays at the top.
+    const low = !this.tall && W - 480 >= 90, bx = low ? Math.max(W * 0.32, 240) : W * 0.3, bw = low ? W - bx * 2 : W * 0.4, by = low ? Hh - 20 - (this.sab || 0) : 24; ctx.strokeStyle = low ? 'rgba(255,248,232,.85)' : 'rgba(58,36,22,.25)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    if (low) { ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + bw, by); ctx.stroke(); ctx.strokeStyle = '#FFF8E8'; ctx.lineWidth = 5; }
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + bw, by); ctx.stroke(); ctx.lineCap = 'butt';
     for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { ctx.fillStyle = (i + j) % 2 ? '#FBF6EA' : INK; ctx.fillRect(bx + bw + 5 + j * 5, by - 8 + i * 5, 5, 5); }
-    [...this.racers].sort((a, b) => a.human - b.human).forEach((r, i) => { const px = bx + bw * Math.min(1, r.x / c.len), py = by + (r.human ? 18 : i % 2 ? 6 : 11), sz = r.human ? 30 : 22; if (r.human) { ctx.fillStyle = '#FFF5DF'; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py - sz * 0.5, sz * 0.62, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); } drawRacerCell(ctx, art, ready, r.id, 'face', 0, px, py, sz, r.human ? 1 : 0.9); });
+    const up = low ? -1 : 1, mePlace = [...this.racers].sort((a, b) => (a.done || 1e9) - (b.done || 1e9) || b.x - a.x).indexOf(me);
+    [...this.racers].sort((a, b) => a.human - b.human).forEach((r, i) => { const px = bx + bw * Math.min(1, r.x / c.len), sz = r.human ? 30 : 22, py = low ? by - (r.human ? 8 : 3) : by + (r.human ? 18 : i % 2 ? 6 : 11); if (r.human) { ctx.fillStyle = '#FFF5DF'; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py - sz * 0.5, sz * 0.62, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); } drawRacerCell(ctx, art, ready, r.id, 'face', 0, px, py, sz, r.human ? 1 : 0.9);
+      if (r.human && low) { const tag = ['1ST', '2ND', '3RD', '4TH'][mePlace] || ''; ctx.font = '700 13px Fredoka, Arial, sans-serif'; const tw = ctx.measureText(tag).width + 14, ty = py - sz - 22; ctx.fillStyle = mePlace === 0 ? '#F6CB45' : '#FFF8E8'; ctx.strokeStyle = INK; ctx.lineWidth = 2; roundRect(ctx, px - tw / 2, ty, tw, 19, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tag, px, ty + 10); } });
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     { const lead = this.places().find(q => !q.human && !q.done && this.sx(q.x) > W + 40); if (lead && !this.ended && this.count <= 0) { ctx.fillStyle = INK; ctx.font = '700 13px Nunito, Arial, sans-serif'; ctx.textAlign = 'right'; ctx.fillText(lead.name + ' ' + Math.round((lead.x - me.x) / H) + ' ahead ▶', W - 14, Hh * 0.2); ctx.textAlign = 'center'; } } // only the nearest thing that matters: who is ahead, off screen
     // action lettering: only the countdown and short call-outs, high on the screen; the course itself says what to do

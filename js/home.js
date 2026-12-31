@@ -9,6 +9,7 @@ const PLOT_POS = [[125, 352], [195, 352], [265, 352], [125, 398], [195, 398], [2
 const SPOT = { house: [92, 306], kitchen: [298, 306], shrine: [195, 306] };
 const HARVEST_MS = 1500;
 const HOME_AT = [58, 392];
+const L = { tree: 250, bld: 330, p1: 400, p2: 452, comp: 512, u: 1 }; // row heights of the garden, set by layout() to suit the shape of the screen
 const FACING = { panther: 1, oni: -1 };
 const LINES = {
   panther: ['All according to plan.', 'Do not touch my berries.', 'I meant to do that.', 'Hm. Acceptable.'],
@@ -44,6 +45,13 @@ export class Home {
     this.canvas.width = Math.round(this.W * this.dpr); this.canvas.height = Math.round(this.H * this.dpr);
     this.k = Math.min(this.W / 346, this.H / 300); // the island fills the width; its bushy edges run off the sides
     this.ox = (this.W - 390 * this.k) / 2; this.oy = this.H * 0.5 - 300 * this.k;
+    // Rows, top to bottom: the gate, tree and bench; the three buildings; two rows of plots; then you and the other spirits.
+    // A tall screen spreads the rows out so nothing sits on top of anything else; a short one draws everything a little smaller.
+    const band = Math.max(300, Math.min(470, this.H / this.k)), c = 300, u = L.u = Math.max(0.7, Math.min(1.05, band / 370)), xs = L.xs = Math.max(1, Math.min(1.5, this.W / this.k / 346));
+    L.tree = c - 0.175 * band; L.bld = c + 0.02 * band; L.p1 = c + 0.15 * band; L.p2 = c + 0.245 * band; L.comp = c + 0.485 * band; L.gx = 195 - 133 * xs; L.bx = 195 + 131 * xs;
+    const px = [195 - 86 * u * xs, 195, 195 + 86 * u * xs]; for (let i = 0; i < 6; i++) { PLOT_POS[i][0] = px[i % 3]; PLOT_POS[i][1] = i < 3 ? L.p1 : L.p2; }
+    SPOT.house[0] = 195 - 112 * u * xs; SPOT.shrine[0] = 195; SPOT.kitchen[0] = 195 + 112 * u * xs; for (const id in SPOT) SPOT[id][1] = L.bld;
+    HOME_AT[0] = 195 - 131 * xs; HOME_AT[1] = L.comp; this.actor.x = HOME_AT[0]; this.actor.y = HOME_AT[1];
   }
 
   // ---------- rules ----------
@@ -59,10 +67,10 @@ export class Home {
   tapAt(e) {
     const b = this.canvas.getBoundingClientRect();
     const x = (e.clientX - b.left - this.ox) / this.k, y = (e.clientY - b.top - this.oy) / this.k;
-    for (let i = 0; i < 6; i++) { const [px, py] = PLOT_POS[i]; if (Math.abs(x - px) < 28 && Math.abs(y - py) < 20) return this.tapPlot(i); }
-    for (const sp of this.spirits || []) if (Math.abs(x - sp.x) < sp.h * 0.5 && y > sp.y - sp.h && y < sp.y + 6) { sfx.tap(); const L = HOME_LINES[sp.id]; this.bubble = { text: L[Math.floor(Math.random() * L.length)], until: performance.now() + 1900, x: sp.x, y: sp.y - sp.h - 8 }; return; }
-    if (Math.abs(x - 52) < 36 && y > 196 && y < 274) { sfx.tap(); return this.app.startRivalry(); }
-    for (const id in SPOT) { const [bx, by] = SPOT[id]; if (Math.abs(x - bx) < 38 && y > by - 62 && y < by + 14) return this.openBuilding(id); }
+    for (let i = 0; i < 6; i++) { const [px, py] = PLOT_POS[i]; if (Math.abs(x - px) < 36 * L.u && Math.abs(y - py) < 24 * L.u) return this.tapPlot(i); }
+    for (const sp of this.spirits || []) if (Math.abs(x - sp.x) < sp.h * 0.5 && y > sp.y - sp.h && y < sp.y + 6) { sfx.tap(); const say = HOME_LINES[sp.id]; this.pop['sp_' + sp.id] = performance.now(); this.bubble = { text: say[Math.floor(Math.random() * say.length)], until: performance.now() + 1900, x: sp.x, y: sp.y - sp.h - 8 }; return; }
+    if (Math.abs(x - L.gx) < 40 * L.u && y > L.tree - 78 * L.u && y < L.tree + 8) { sfx.tap(); this.pop.gate = performance.now(); return this.app.startRivalry(); }
+    for (const id in SPOT) { const [bx, by] = SPOT[id]; if (Math.abs(x - bx) < 44 * L.u && y > by - 80 * L.u && y < by + 26) { this.pop['b_' + id] = performance.now(); return this.openBuilding(id); } }
     if (Math.abs(x - this.actor.x) < 40 && y > this.actor.y - 100 && y < this.actor.y + 8) { playClip(this.actor, Math.random() < 0.5 ? 'laugh' : 'smug'); this.say(LINES[this.app.state.char][Math.floor(Math.random() * 4)]); sfx.tap(); }
   }
 
@@ -210,7 +218,7 @@ export class Home {
     if (s.companions.pip) this.drawPip(ctx, now, calm);
     const a = this.actor, t = now * 0.0025;
     ctx.fillStyle = 'rgba(22,22,26,.14)'; ctx.beginPath(); ctx.ellipse(a.x, a.y, 28 - a.lift * 0.5, 5, 0, 0, Math.PI * 2); ctx.fill();
-    a.h = 84; a.sy = 1 + Math.sin(t * 0.8) * 0.012 * calm; drawActor(ctx, this.app.atlas[s.char], s.char, a, now);
+    a.h = 62 * L.u; a.sy = 1 + Math.sin(t * 0.8) * 0.012 * calm; drawActor(ctx, this.app.atlas[s.char], s.char, a, now);
     if (s.companions.mochi) this.drawMochi(ctx, now, calm);
     this.drawFront(ctx);
     const f = this.app.tut.focus();
@@ -229,24 +237,25 @@ export class Home {
   kit(ctx, cell, x, y, size, alpha = 1) { const im = art('k_kit'); if (!ready(im)) return; const cs = im.naturalWidth / 4; ctx.globalAlpha = alpha; ctx.drawImage(im, (cell % 4) * cs, Math.floor(cell / 4) * cs, cs, cs, x - size / 2, y - size * 0.94, size, size); ctx.globalAlpha = 1; }
   drawFarm(ctx, now, calm) {
     const s = this.app.state, lv = s.race.level || 0;
-    drawLayer(ctx, 'k_garden', 195, 800, 410);
-    this.kit(ctx, lv >= 10 ? 15 : lv >= 6 ? 14 : lv >= 3 ? 13 : 12, 152, 264, 108); // stump, sapling, tree, bloom: Levels 3, 6 and 10
-    this.kit(ctx, 4, 52, 270, 80); this.kit(ctx, 5, 262, 266, 62); this.kit(ctx, 9, 340, 272, 50);
-    this.kit(ctx, 1, 92, 300, 78); this.kit(ctx, 2, 195, 300, 78); this.kit(ctx, 0, 298, 300, 78, s.buildings.kitchen ? 1 : 0.5);
-    const me = s.race.racer || s.char, others = Object.keys(RACERS).filter(id => id !== me), slots = [[340, 372, 54], [316, 452, 52], [112, 452, 52]]; this.spirits = [];
-    for (const id of others) { const at = id === 'kuku' ? [262, 250, 44] : slots.shift(); this.spirits.push({ id, x: at[0], y: at[1], h: at[2] }); ctx.fillStyle = 'rgba(22,22,26,.12)'; ctx.beginPath(); ctx.ellipse(at[0], at[1], at[2] * 0.3, 4, 0, 0, Math.PI * 2); ctx.fill(); drawRacerCell(ctx, art, ready, id, id === 'kuku' ? 'extra' : RACERS[id].anim.idle ? 'idle' : 'face', calm ? Math.floor(now / 166) % 8 : 0, at[0], at[1], at[2]); }
+    drawLayer(ctx, 'k_garden', 195, 800, Math.max(410, this.W / this.k + 6)); // the meadow always reaches both edges
+    const u = L.u, hop = id => { const t = this.pop[id]; if (!t) return 0; const p = (now - t) / 420; if (p >= 1) return 0; return Math.sin(p * Math.PI) * 9; };
+    this.kit(ctx, lv >= 10 ? 15 : lv >= 6 ? 14 : lv >= 3 ? 13 : 12, 195, L.tree + 4, 110 * u); // stump, sapling, tree, bloom: Levels 3, 6 and 10
+    this.kit(ctx, 4, L.gx, L.tree + 6 - hop('gate'), 86 * u); this.kit(ctx, 5, L.bx, L.tree + 2, 64 * u);
+    this.kit(ctx, 1, SPOT.house[0], L.bld - hop('b_house'), 80 * u); this.kit(ctx, 2, SPOT.shrine[0], L.bld - hop('b_shrine'), 80 * u, s.buildings.shrine ? 1 : 0.55); this.kit(ctx, 0, SPOT.kitchen[0], L.bld - hop('b_kitchen'), 80 * u, s.buildings.kitchen ? 1 : 0.55);
+    const me = s.race.racer || s.char, others = Object.keys(RACERS).filter(id => id !== me), slots = [[195 + 127 * L.xs, L.comp, 50 * u], [195 + 62 * L.xs, L.comp, 50 * u], [195 - 40 * L.xs, L.comp, 50 * u]]; this.spirits = [];
+    for (const id of others) { const at = id === 'kuku' ? [L.bx, L.tree - 14 * u, 44 * u] : slots.shift(), up = hop('sp_' + id); this.spirits.push({ id, x: at[0], y: at[1], h: at[2] }); ctx.fillStyle = 'rgba(22,22,26,.12)'; ctx.beginPath(); ctx.ellipse(at[0], at[1], at[2] * 0.3, 4, 0, 0, Math.PI * 2); ctx.fill(); drawRacerCell(ctx, art, ready, id, id === 'kuku' ? 'extra' : RACERS[id].anim.idle ? 'idle' : 'face', calm ? Math.floor(now / 166) % 8 : 0, at[0], at[1] - up, at[2]); }
   }
   drawFront(ctx) {}
 
   drawBuilding(ctx, id, k, now) {
-    const s = this.app.state, lv = s.buildings[id], [x, y] = SPOT[id], name = BUILDINGS[id].name.replace('Spirit ', '').replace('Elemental ', '');
-    ctx.save(); ctx.translate(x, y); ctx.scale(k, k);
-    ctx.font = '600 11px "Fredoka", "Arial Rounded MT Bold", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const label = lv ? name : id === 'kitchen' ? 'Kitchen · Level 3' : 'Build ' + name, w = ctx.measureText(label).width + 22 + (lv ? lv * 7 : 0);
-    roundRect(ctx, -w / 2, -12, w, 24, 12); ctx.fillStyle = lv ? COLORS.paper : 'rgba(251,246,234,.8)'; ctx.fill();
+    const s = this.app.state, lv = s.buildings[id], [x, y] = SPOT[id], name = BUILDINGS[id].name.replace('Spirit ', '').replace('Elemental ', ''), u = L.u;
+    ctx.save(); ctx.translate(x, y + 13 * u); ctx.scale(k, k);
+    ctx.font = `600 ${Math.round(10.5 * u)}px "Fredoka", "Arial Rounded MT Bold", Arial, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const label = lv ? name : id === 'kitchen' ? 'Kitchen · Level 3' : 'Build ' + name, w = ctx.measureText(label).width + 16 + (lv ? lv * 6 : 0), h = 19 * u;
+    roundRect(ctx, -w / 2, -h / 2, w, h, h / 2); ctx.fillStyle = lv ? 'rgba(251,246,234,.92)' : 'rgba(251,246,234,.8)'; ctx.fill();
     ctx.strokeStyle = INK; ctx.lineWidth = 1.5; if (!lv) ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = INK; ctx.fillText(label, -(lv ? lv * 3.5 : 0), 0.5);
-    ctx.fillStyle = this.app.accent; for (let i = 0; i < lv; i++) { ctx.beginPath(); ctx.arc(w / 2 - 9 - i * 7, 0, 2.5, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = INK; ctx.fillText(label, -(lv ? lv * 3 : 0), 0.5);
+    ctx.fillStyle = this.app.accent; for (let i = 0; i < lv; i++) { ctx.beginPath(); ctx.arc(w / 2 - 8 - i * 6, 0, 2.2, 0, Math.PI * 2); ctx.fill(); }
     ctx.restore(); ctx.textBaseline = 'alphabetic';
   }
 
@@ -256,7 +265,7 @@ export class Home {
     const cell = (def, col, size, sx = 1, sy = 1, rot = 0, dx = 0, dy = 0) => { ctx.save(); ctx.translate(dx, 14 + dy); ctx.rotate(rot); ctx.scale(sx, sy); drawCell(ctx, 'crops', CROP_CELL, col, def.row, 0, 0, size, true); ctx.restore(); };
     const SIZE = 66;
     const kc = (cellN, size, dy = 0, alpha = 1, rot = 0) => { const im = art('k_crops'); if (!ready(im)) return; const cs = im.naturalWidth / 4; ctx.save(); ctx.translate(0, 17 + dy); ctx.rotate(rot); ctx.globalAlpha = alpha; ctx.drawImage(im, (cellN % 4) * cs, Math.floor(cellN / 4) * cs, cs, cs, -size / 2, -size * 0.94, size, size); ctx.restore(); ctx.globalAlpha = 1; };
-    ctx.save(); ctx.translate(x, y);
+    ctx.save(); ctx.translate(x, y); ctx.scale(1.12 * L.u, 1.12 * L.u);
     if (pull) { // the harvest: the soil stays, the picked crop lifts out and fades toward the pantry
       const t = now - pull.t0, row = CROP_ROW[pull.crop] || 0;
       if (t >= HARVEST_MS) this.pulls.splice(this.pulls.indexOf(pull), 1);
@@ -281,16 +290,16 @@ export class Home {
 
   drawDecor(ctx, id, now) {
     ctx.save(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
-    if (id === 'lantern') { ctx.translate(44, 316); ctx.fillStyle = '#5b4a5e'; ctx.fillRect(-2, -34, 4, 34); ctx.strokeRect(-2, -34, 4, 34); ctx.fillStyle = COLORS.ochre; ctx.globalAlpha = 0.3 + 0.15 * Math.sin(now * 0.005); ctx.beginPath(); ctx.arc(0, -42, 15, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; roundRect(ctx, -7, -50, 14, 17, 4); ctx.fill(); ctx.stroke(); }
-    else if (id === 'arch') { ctx.translate(344, 326); ctx.fillStyle = this.app.accent; ctx.fillRect(-16, -40, 5, 40); ctx.strokeRect(-16, -40, 5, 40); ctx.fillRect(11, -40, 5, 40); ctx.strokeRect(11, -40, 5, 40); roundRect(ctx, -23, -47, 46, 8, 3); ctx.fill(); ctx.stroke(); }
-    else if (id === 'pond') { ctx.translate(318, 356); ctx.fillStyle = COLORS.cyan; ctx.beginPath(); ctx.ellipse(0, 0, 24, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = COLORS.ember; const a = now * 0.0012; ctx.beginPath(); ctx.ellipse(Math.cos(a) * 12, Math.sin(a) * 4, 4, 2, a + 1.57, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = COLORS.paper; ctx.beginPath(); ctx.ellipse(Math.cos(a + 3) * 12, Math.sin(a + 3) * 4, 4, 2, a + 4.7, 0, Math.PI * 2); ctx.fill(); }
-    else if (id === 'guardian') { ctx.translate(244, 268); ctx.fillStyle = '#9a96a8'; roundRect(ctx, -11, -20, 22, 20, 5); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0, -28, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = INK; ctx.fillRect(-5, -30, 3, 3); ctx.fillRect(2, -30, 3, 3); }
-    else if (id === 'banner') { ctx.translate(152, 266); ctx.fillStyle = '#5b4a5e'; ctx.fillRect(-2, -56, 4, 56); ctx.strokeRect(-2, -56, 4, 56); const w = Math.sin(now * 0.003) * 3; ctx.fillStyle = this.app.accent; ctx.beginPath(); ctx.moveTo(2, -54); ctx.quadraticCurveTo(14, -52 + w, 26, -54); ctx.lineTo(26, -26); ctx.quadraticCurveTo(14, -24 + w, 2, -26); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = COLORS.paper; ctx.font = '700 15px "Fredoka", "Arial Rounded MT Bold", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('ō', 14, -35); }
+    if (id === 'lantern') { ctx.translate(195 - 165 * L.xs, L.p1 + 8); ctx.fillStyle = '#5b4a5e'; ctx.fillRect(-2, -34, 4, 34); ctx.strokeRect(-2, -34, 4, 34); ctx.fillStyle = COLORS.ochre; ctx.globalAlpha = 0.3 + 0.15 * Math.sin(now * 0.005); ctx.beginPath(); ctx.arc(0, -42, 15, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; roundRect(ctx, -7, -50, 14, 17, 4); ctx.fill(); ctx.stroke(); }
+    else if (id === 'arch') { ctx.translate(195 + 151 * L.xs, L.p1 + 6); ctx.fillStyle = this.app.accent; ctx.fillRect(-16, -40, 5, 40); ctx.strokeRect(-16, -40, 5, 40); ctx.fillRect(11, -40, 5, 40); ctx.strokeRect(11, -40, 5, 40); roundRect(ctx, -23, -47, 46, 8, 3); ctx.fill(); ctx.stroke(); }
+    else if (id === 'pond') { ctx.translate(195 + 147 * L.xs, L.p2 + 8); ctx.fillStyle = COLORS.cyan; ctx.beginPath(); ctx.ellipse(0, 0, 24, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = COLORS.ember; const a = now * 0.0012; ctx.beginPath(); ctx.ellipse(Math.cos(a) * 12, Math.sin(a) * 4, 4, 2, a + 1.57, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = COLORS.paper; ctx.beginPath(); ctx.ellipse(Math.cos(a + 3) * 12, Math.sin(a + 3) * 4, 4, 2, a + 4.7, 0, Math.PI * 2); ctx.fill(); }
+    else if (id === 'guardian') { ctx.translate(195 + 70 * L.xs, L.tree + 2); ctx.fillStyle = '#9a96a8'; roundRect(ctx, -11, -20, 22, 20, 5); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0, -28, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = INK; ctx.fillRect(-5, -30, 3, 3); ctx.fillRect(2, -30, 3, 3); }
+    else if (id === 'banner') { ctx.translate(195 - 74 * L.xs, L.tree + 2); ctx.fillStyle = '#5b4a5e'; ctx.fillRect(-2, -56, 4, 56); ctx.strokeRect(-2, -56, 4, 56); const w = Math.sin(now * 0.003) * 3; ctx.fillStyle = this.app.accent; ctx.beginPath(); ctx.moveTo(2, -54); ctx.quadraticCurveTo(14, -52 + w, 26, -54); ctx.lineTo(26, -26); ctx.quadraticCurveTo(14, -24 + w, 2, -26); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = COLORS.paper; ctx.font = '700 15px "Fredoka", "Arial Rounded MT Bold", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('ō', 14, -35); }
     ctx.restore();
   }
 
   drawMochi(ctx, now, calm) {
-    const x = 195 + Math.sin(now * 0.0005) * 70 * calm, y = 226 + Math.sin(now * 0.0018) * 5 * calm;
+    const x = 195 + Math.sin(now * 0.0005) * 70 * calm, y = L.tree - 118 * L.u + Math.sin(now * 0.0018) * 5 * calm;
     ctx.save(); ctx.translate(x, y); ctx.fillStyle = COLORS.paper; ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(-13, 2, 10, Math.PI * 0.5, Math.PI * 1.5); ctx.arc(-3, -7, 11, Math.PI, Math.PI * 1.9); ctx.arc(11, -2, 10, Math.PI * 1.3, Math.PI * 0.5); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(-6, 0, 3, 0.1, Math.PI - 0.1); ctx.stroke(); ctx.beginPath(); ctx.arc(6, 0, 3, 0.1, Math.PI - 0.1); ctx.stroke();
@@ -301,7 +310,7 @@ export class Home {
   drawPip(ctx, now, calm) {
     const phase = (now * 0.0007) % 2, dir = phase < 1 ? 1 : -1, p = phase < 1 ? phase : 2 - phase;
     const x = 150 + p * 110, hopY = Math.abs(Math.sin(now * 0.008)) * 7 * calm;
-    ctx.save(); ctx.translate(x, 386 - hopY); ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    ctx.save(); ctx.translate(x, (L.p2 + L.comp) / 2 + 6 - hopY); ctx.strokeStyle = INK; ctx.lineWidth = 2;
     ctx.fillStyle = COLORS.paper; ctx.beginPath(); ctx.ellipse(-5 * dir, 2 + hopY * 0.3, 6, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.ellipse(6 * dir, 2 + hopY * 0.3, 6, 3, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     roundRect(ctx, -4, -8, 8, 9, 3); ctx.fill(); ctx.stroke();
     ctx.fillStyle = this.app.accent; ctx.beginPath(); ctx.ellipse(0, -10, 10, 7, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
