@@ -1195,6 +1195,22 @@ body .nav button{min-width:0;padding-left:2px;padding-right:2px}
 #screen-select .pe-pick--p{top:39%}#screen-select .pe-pick--o{top:86%}
 #screen-select .pe-pick:active{transform:translateX(-50%) translateY(3px)}
 .pe-skip{position:absolute;right:12px;bottom:calc(var(--sa-bottom, env(safe-area-inset-bottom, 0px)) + 60px);z-index:3;padding:8px 14px;border-radius:999px;border:0;background:rgba(31,20,36,.55);color:#fff;font:700 14px/1 var(--font-body)}
+
+/* build 0.70: the course picker is a grid of picture cards */
+.crs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:620px){.crs-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.crs{position:relative;display:block;padding:0;border:3px solid var(--ink-primary);border-radius:16px;overflow:hidden;background:#FFF8E8;box-shadow:0 4px 0 rgba(56,37,29,.28);text-align:left;color:var(--ink-primary);min-width:0}
+.crs:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(56,37,29,.28)}
+.crs i{display:block;aspect-ratio:16/10;background:#DCE9E4 center/cover no-repeat}
+.crs span{display:block;padding:7px 10px 9px;background:#FFF8E8;border-top:3px solid var(--ink-primary)}
+.crs strong{display:block;font:700 17px/1.15 var(--font-display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crs small{display:block;margin-top:2px;font:700 12px/1.25 var(--font-body);color:var(--ink-body);min-height:2.5em}
+.crs em{position:absolute;left:7px;top:7px;padding:4px 9px;border-radius:999px;background:rgba(255,248,232,.95);font:800 12px/1 var(--font-body);font-style:normal;color:var(--ink-primary);box-shadow:0 2px 0 rgba(56,37,29,.25)}
+.crs u{position:absolute;right:7px;top:7px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#2F6B57;color:#fff;font:800 15px/1 var(--font-body);text-decoration:none;box-shadow:0 0 0 2px #FFF8E8}
+.crs.is-on{border-color:#2F6B57;box-shadow:0 0 0 3px #2F6B57,0 4px 0 rgba(56,37,29,.28)}
+.crs--road em{background:#F6CB45}
+.crs.is-locked i{filter:grayscale(.85) brightness(.62)}.crs.is-locked em{background:rgba(31,20,36,.82);color:#fff}.crs.is-locked strong{color:var(--ink-secondary)}
+.crs-note{margin-top:10px;font:600 13px/1.35 var(--font-body);color:var(--ink-body)}
 </style>
 <script type="module" src="js/main.js"></script>
 </body>

@@ -1,5 +1,5 @@
 // SPIRIT RUSH — before and after the race: the lobby, the Spirit Collection and the unlock scroll.
-import { playLevel, roadAt, BUILT_LEVELS, courseOf, courseOpen, courseNeed, TRAILS, SKINS, wear, skinOwned, totalStars } from './racers.js';
+import { playLevel, roadAt, BUILT_LEVELS, courseOf, courseOpen, courseNeed, TRAILS, SKINS, wear, skinOwned, totalStars , clock } from './racers.js';
 import { logEvent } from './log.js';
 import { POWERS } from './rush.js';
 import { decodeRun } from './friend.js';
@@ -45,9 +45,10 @@ export class RaceLobby {
   freeCourse() { const R = this.app.state.race; if (R.pick && courseOpen(R, R.pick)) return R.pick; return playLevel(R) ? null : (courseOpen(R, R.course) ? R.course : 'petal'); }
   courses() {
     const s = this.app.state, R = s.race, lv = playLevel(R), free = this.freeCourse(), stars = totalStars(R);
-    const road = lv ? `<button class="row" data-course=""><span><strong>The road · Level ${lv}</strong><small>${courseOf(roadAt(lv).course).name} · earn ${roadAt(lv).reward}</small></span><em>${free ? 'Race it' : '✓'}</em></button>` : '';
-    const rows = COURSES.map(c => { const open = courseOpen(R, c.id), on = free === c.id; return `<button class="row" data-course="${c.id}" ${open ? '' : 'aria-disabled="true"'}><span><strong>${c.name}</strong><small>${open ? c.theme + (R.best[c.id] ? ' · best ' + R.best[c.id].toFixed(1) + ' s' : '') : courseNeed(c)}</small></span><em>${on ? '✓' : open ? 'Open race' : 'Locked'}</em></button>`; }).join('');
-    this.app.sheet({ title: 'Courses', body: `<p>You have ${stars} of ${BUILT_LEVELS * 3} stars. Road levels open courses; an open race on any unlocked course still pays crystals and a seed.</p><div class="rows">${road}${rows}</div>`, actions: [{ label: 'Close' }],
+    const card = (id, img, name, tag, sub, on, locked, road) => `<button class="crs ${on ? 'is-on' : ''} ${locked ? 'is-locked' : ''} ${road ? 'crs--road' : ''}" data-course="${id}" ${locked ? 'aria-disabled="true"' : ''} aria-label="${name}. ${tag}. ${sub}"><i style="background-image:url(assets/crs_${img}.webp)"></i><em>${tag}</em>${on ? '<u aria-hidden="true">✓</u>' : ''}<span><strong>${name}</strong><small>${sub}</small></span></button>`;
+    const road = lv ? card('', roadAt(lv).course, `Level ${lv}`, 'Next level', `${courseOf(roadAt(lv).course).name} · earn ${roadAt(lv).reward}`, !free, false, true) : '';
+    const rows = COURSES.map(c => { const open = courseOpen(R, c.id); return card(c.id, c.id, c.name, open ? (R.best[c.id] ? 'Best ' + clock(R.best[c.id]) : 'Open race') : 'Locked', open ? c.theme : courseNeed(c), free === c.id, !open, false); }).join('');
+    this.app.sheet({ title: 'Courses', body: `<div class="crs-grid">${road}${rows}</div><p class="crs-note">${stars} of ${BUILT_LEVELS * 3} stars. Levels open new courses. An open race still pays crystals and a seed.</p>`, actions: [{ label: 'Close' }],
       onOpen: root => root.querySelectorAll('[data-course]').forEach(b => b.addEventListener('click', () => { if (b.getAttribute('aria-disabled')) { sfx.nope(); return; } const id = b.dataset.course; R.pick = id || null; if (id) R.course = id; this.app.save(); sfx.tap(); this.app.closeSheet(); this.open(this.view); })) });
   }
   // Friend races by code: paste a friend's code to race their recorded run, or send your own.
