@@ -898,7 +898,7 @@ body.contrast{--bg:#D0D1D8;--dim:#3d3d45;--soft:#E9E9EF}
     <div class="rl-picks" id="rl-picks" aria-label="Choose your racer"></div>
     <div class="rl-course"><div class="rl-course-art" id="rl-course-art"><small>Course</small><strong id="rl-course-name"></strong><span id="rl-course-theme"></span></div><div class="rl-stats" id="rl-stats"></div></div>
     <div class="rl-diff" id="rl-diff" role="radiogroup" aria-label="Difficulty"></div>
-    <p id="rl-level"></p><p id="rl-snack"></p><p id="rl-last"></p><button class="btn btn--go rl-start" id="rl-start">Start Race</button>
+    <p id="rl-level"></p><p id="rl-snack"></p><p id="rl-last"></p><div class="rl-go"><button class="btn btn--go rl-start" id="rl-start">Solo</button><button class="btn rl-start rl-online" id="rl-online">Play online<small>Race a friend live</small></button></div>
   </div></div>
   <div class="run-over rl" id="run-collection" hidden><div class="rl-wrap">
     <header class="rl-top"><button class="round" id="rc-back" aria-label="Back to the lobby"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Spirit Collection</h2><span></span></header>
@@ -1288,6 +1288,25 @@ body #run-res-list li em{font:800 14px/1 var(--font-body);font-style:normal}
 .row[role="switch"] em{position:relative;flex:none;width:46px;height:26px;border-radius:999px;background:rgba(56,37,29,.22);font-size:0;transition:background .18s}
 .row[role="switch"] em::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#FFF8E8;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .18s}
 .row[role="switch"].is-on em{background:#2F6B57}.row[role="switch"].is-on em::after{transform:translateX(20px)}
+
+/* build 0.82: live friend race */
+.lv-card{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:16px;background:var(--soft);margin:10px 0;text-align:left}.lv-card b{font:700 18px/1.15 var(--font-display)}.lv-card>span{font-size:14px;color:var(--dim)}
+.lv-card--mid{align-items:center;text-align:center}.lv-code{font:400 54px/1 var(--font-action)!important;letter-spacing:.14em;text-indent:.14em;color:var(--ink-primary,#38251D)}
+.lv-join{display:flex;gap:8px}.lv-join input{flex:1;min-width:0;height:48px;border-radius:12px;border:2px solid rgba(56,37,29,.3);background:#FFF8E8;text-align:center;font:700 22px/1 var(--font-display);letter-spacing:.2em;text-transform:uppercase;color:inherit}.lv-join .btn{flex:none;width:auto;padding:0 22px}
+.lv-wait{display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;color:var(--dim)}.lv-spin{width:16px;height:16px;border-radius:50%;border:3px solid rgba(56,37,29,.2);border-top-color:#4B4FD0;animation:lvspin .8s linear infinite;flex:none}@keyframes lvspin{to{transform:rotate(360deg)}}
+.lv-small{font-size:13px;color:var(--dim);text-align:center;margin:8px 0}.lv-old{display:block;width:100%;background:none;border:0;padding:12px;font:700 14px/1.2 var(--font-body);color:var(--dim);text-decoration:underline}
+.lv-vs{display:flex;align-items:center;justify-content:center;gap:14px;margin:6px 0 10px}.lv-vs>span{display:flex;flex-direction:column;align-items:center;gap:2px;width:120px}.lv-vs b{font:700 17px/1.1 var(--font-display);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lv-vs small{font:800 11px/1 var(--font-body);letter-spacing:.08em;color:var(--dim)}.lv-vs em{font:400 30px/1 var(--font-action);font-style:normal;color:#B94432}
+.lv-face{width:84px;height:84px;border-radius:50%;background:#FFF8E8 0 0/400% 400% no-repeat;box-shadow:inset 0 0 0 3px #38251D;display:block}
+.lv-big{min-height:56px;font-size:20px}.lv-big[disabled]{opacity:.5}
+@media (prefers-reduced-motion:reduce){.lv-spin{animation:none}}
+body #run-res-list li em{color:inherit;opacity:.92}
+
+/* build 0.83: the lobby ends in two choices, Solo or Play online */
+.rl-go{grid-area:start;display:grid;grid-template-columns:1fr 1fr;gap:10px;position:sticky;bottom:8px;z-index:2}
+.rl-go .rl-start{grid-area:auto;position:static;min-width:0;width:100%;padding-left:8px;padding-right:8px}
+.btn.rl-online{background:#D9553A;color:#FFF8E8;box-shadow:0 5px 0 #A33A24}.btn.rl-online small{color:#FFF8E8}.btn.rl-online:active{transform:translateY(3px);box-shadow:0 2px 0 #A33A24}
+.rl-online.is-locked{filter:grayscale(1);opacity:.6}
+#rl-friend{display:none!important}
 </style>
 <script type="module" src="js/main.js"></script>
 </body>

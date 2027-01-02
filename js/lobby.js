@@ -2,7 +2,8 @@
 import { playLevel, roadAt, BUILT_LEVELS, courseOf, courseOpen, courseNeed, TRAILS, SKINS, wear, skinOwned, totalStars , clock } from './racers.js';
 import { logEvent } from './log.js';
 import { POWERS } from './rush.js';
-import { decodeRun } from './friend.js';
+import { decodeRun, GAME_URL } from './friend.js';
+import { Link, cleanCode } from './net.js';
 import { RECIPES } from './config.js';
 import { RACERS, RACER_IDS, DIFFICULTY, COURSES, isUnlocked, goals, drawRacerCell } from './racers.js';
 import { art, ready } from './art.js';
@@ -25,7 +26,8 @@ export class RaceLobby {
     this.app = app; this.view = 'panther'; this.loop = false; this.canvases = [];
     $('rl-back').addEventListener('click', () => { sfx.tap(); app.goHome(); });
     $('rl-coll').addEventListener('click', () => { sfx.tap(); this.collection(); });
-    $('rl-friend').addEventListener('click', () => { sfx.tap(); this.friend(); });
+    $('rl-friend').addEventListener('click', () => { sfx.tap(); this.live(); });
+    $('rl-online').addEventListener('click', () => { const R = app.state.race; if (!isUnlocked(R, this.view)) { sfx.nope(); return; } sfx.tap(); R.racer = this.view; app.save(); this.live(); });
     $('rl-items').addEventListener('click', () => { sfx.tap(); this.items(); });
     $('rl-trail').addEventListener('click', () => { sfx.tap(); this.skins(); });
     $('rl-course-art').addEventListener('click', () => { sfx.tap(); this.courses(); });
@@ -51,6 +53,54 @@ export class RaceLobby {
     this.app.sheet({ title: 'Courses', body: `<div class="crs-grid">${road}${rows}</div><p class="crs-note">${stars} of ${BUILT_LEVELS * 3} stars. Levels open new courses. An open race still pays crystals and a seed.</p>`, actions: [{ label: 'Close' }],
       onOpen: root => root.querySelectorAll('[data-course]').forEach(b => b.addEventListener('click', () => { if (b.getAttribute('aria-disabled')) { sfx.nope(); return; } const id = b.dataset.course; R.pick = id || null; if (id) R.course = id; this.app.save(); sfx.tap(); this.app.closeSheet(); this.open(this.view); })) });
   }
+  // ---- Live friend race: one invites, the other opens the link (or types four letters), and both race at the same moment ----
+  liveName() { return (this.app.state.race.name || '').replace(/[^\w \-]/g, '').slice(0, 12) || 'Player'; }
+  liveLink() { const R = this.app.state.race; return (((R.shareUrl || '').trim()) || GAME_URL) + '#live=' + this.lv.link.code; }
+  liveDrop(why) { if (this.lv) { this.lv.link.close(); this.lv = null; } if (why !== undefined) this.live(why); }
+  liveWire(link) {
+    const lv = this.lv = { link, state: 'wait', peer: null, msg: '' }, R = this.app.state.race;
+    link.on.ready = () => { lv.state = 'room'; this.liveDraw(); };
+    link.on.open = () => { lv.state = 'linked'; link.send({ t: 'hello', n: this.liveName(), r: this.view && isUnlocked(R, this.view) ? this.view : (R.racer || this.app.state.char) }); this.liveDraw(); sfx.ready(); };
+    link.on.error = text => { if (this.lv !== lv) return; this.liveDrop(); this.live(text); sfx.nope(); };
+    link.on.close = () => { if (this.lv !== lv) return; const name = lv.peer ? lv.peer.name : 'Your friend'; this.app.run.netGone(); this.lv = null; link.close(); if (this.app.screen !== 'run' || !this.app.run.running || this.app.run.ended || !$('run-lobby').hidden) this.live(name + ' left. Invite them again to keep racing.'); };
+    link.on.msg = m => {
+      if (!m || typeof m.t !== 'string') return;
+      if (m.t === 'hello') { lv.peer = { name: String(m.n || 'Friend').replace(/[^\w \-]/g, '').slice(0, 12) || 'Friend', racer: RACERS[m.r] ? m.r : 'oni' }; this.liveDraw(); }
+      else if (m.t === 'go' && !link.host) { if (lv.peer && COURSES.some(c => c.id === m.c)) this.liveRace(m.c); }
+      else if (m.t === 're' && link.host) { if (this.app.run.ended || !$('run-lobby').hidden) this.liveGo(); }
+      else { if (m.t === 'rdy') lv.rdy = true; this.app.run.netMsg(m); }
+    };
+  }
+  liveDraw() { if (this.lv && !$('sheet').hidden && this.liveOpen) this.live(); }
+  liveGo() { const lv = this.lv; if (!lv || !lv.link.open || !lv.link.host || !lv.peer) return; const R = this.app.state.race, c = this.freeCourse() || (roadAt(playLevel(R) || BUILT_LEVELS) || {}).course || 'petal'; lv.link.send({ t: 'go', c }); this.liveRace(c); }
+  liveRace(course) { const lv = this.lv, R = this.app.state.race; if (isUnlocked(R, this.view)) R.racer = this.view; this.liveOpen = false; this.app.closeSheet(); this.close(); this.app.run.stop(); this.app.show('run'); lv.rdy = false; this.app.run.start({ course, free: true, level: 10, live: { link: lv.link, name: lv.peer.name, racer: lv.peer.racer, ready: () => !!lv.rdy } }); }
+  liveAgain() { const lv = this.lv; if (!lv || !lv.link.open) { this.app.goHome(); setTimeout(() => { this.app.startRivalry(); setTimeout(() => this.live(), 300); }, 300); return; } if (lv.link.host) this.liveGo(); else { lv.link.send({ t: 're' }); $('run-again').textContent = 'Asked ' + lv.peer.name + '…'; } }
+  liveJoin(code) { code = cleanCode(code); if (code.length !== 4) return this.live('A race code is four letters or numbers.'); this.liveDrop(); const link = new Link(); this.liveWire(link); this.lv.state = 'joining'; link.join(code); this.live(); }
+  live(note) {
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), lv = this.lv, R = this.app.state.race, me = this.liveName();
+    const face = id => `<i class="lv-face" style="background-image:url(assets/r_${id}_${RACERS[id].anim.face[0]}.webp)"></i>`, myR = this.view && isUnlocked(R, this.view) ? this.view : (R.racer || this.app.state.char);
+    let body;
+    if (!lv) body = `<p>Race a friend at the same moment, from anywhere. One of you invites, the other opens the link.</p>${note ? `<p class="fmsg" id="lv-note">${esc(note)}</p>` : ''}
+      <div class="lv-card"><b>Start a race</b><span>You get a link to send. The race begins when your friend opens it.</span><button class="btn btn--go" id="lv-host">Invite a friend</button></div>
+      <div class="lv-card"><b>Got a code?</b><span>Type the four letters your friend sent.</span><span class="lv-join"><input id="lv-code" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" aria-label="Race code" value="${esc(this.app.pendingLive || '')}"><button class="btn btn--go" id="lv-join">Join</button></span></div>
+      <button class="lv-old" id="lv-old">Friend not online? Race their recorded run</button>`;
+    else if (lv.state === 'wait' || lv.state === 'joining') body = `<div class="lv-card lv-card--mid"><span class="lv-spin"></span><b>${lv.state === 'joining' ? 'Joining race ' + esc(lv.link.code) + '…' : 'Setting up your race…'}</b></div>`;
+    else if (lv.state === 'room') body = `<div class="lv-card lv-card--mid"><span>Your race code</span><b class="lv-code" id="lv-show">${esc(lv.link.code)}</b><button class="btn btn--go" id="lv-share">Send the link</button><span class="lv-wait"><span class="lv-spin"></span>Waiting for your friend to open it…</span><span class="fmsg" id="lv-msg"></span></div><p class="lv-small">Keep this screen open. The race starts from here as soon as they join.</p>`;
+    else body = `<div class="lv-vs"><span>${face(myR)}<b>${esc(me)}</b><small>YOU</small></span><em>VS</em><span>${lv.peer ? face(lv.peer.racer) : '<i class="lv-face"></i>'}<b>${esc(lv.peer ? lv.peer.name : '…')}</b><small>LIVE</small></span></div>
+      ${lv.link.host ? `<p class="lv-small">Course: <b>${esc(courseOf(this.freeCourse() || (roadAt(playLevel(R) || BUILT_LEVELS) || {}).course || 'petal').name)}</b>. Both of you race it at the same moment. No CPU racers.</p><button class="btn btn--go lv-big" id="lv-go" ${lv.peer ? '' : 'disabled'}>Start race</button>` : `<div class="lv-card lv-card--mid"><span class="lv-wait"><span class="lv-spin"></span>${esc(lv.peer ? lv.peer.name : 'Your friend')} starts the race. Get ready.</span></div>`}`;
+    this.liveOpen = true;
+    this.app.sheet({ title: !lv || lv.state !== 'linked' ? 'Race a friend · live' : 'Connected', body, actions: [{ label: lv ? 'Leave' : 'Close', run: () => { this.liveOpen = false; if (this.lv) this.liveDrop(); } }],
+      onOpen: root => {
+        const q = id => root.querySelector('#' + id); this.app.pendingLive = '';
+        if (q('lv-host')) q('lv-host').addEventListener('click', () => { sfx.tap(); const link = new Link(); this.liveWire(link); link.hostRoom(); this.live(); });
+        if (q('lv-join')) { const go = () => { sfx.tap(); this.liveJoin(q('lv-code').value); }; q('lv-join').addEventListener('click', go); q('lv-code').addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); q('lv-code').addEventListener('input', () => { q('lv-code').value = cleanCode(q('lv-code').value); }); }
+        if (q('lv-old')) q('lv-old').addEventListener('click', () => { sfx.tap(); this.liveOpen = false; this.friend(); });
+        if (q('lv-share')) q('lv-share').addEventListener('click', () => { sfx.tap(); const url = this.liveLink(), text = `Race me live in MKYŌ Spirit Rush! Open this and we start: ${url}`, say = t => { q('lv-msg').textContent = t; };
+          if (navigator.share) navigator.share({ title: 'MKYŌ Spirit Rush', text }).catch(() => {}); else try { navigator.clipboard.writeText(text).then(() => say('Link copied. Paste it in a text to your friend.'), () => say('Copy is blocked here. Tell your friend the code ' + this.lv.link.code + '.')); } catch (e) { say('Tell your friend the code ' + this.lv.link.code + '.'); } });
+        if (q('lv-go')) q('lv-go').addEventListener('click', () => { sfx.tap(); this.liveGo(); });
+      } });
+  }
+
   // Friend races by code: paste a friend's code to race their recorded run, or send your own.
   friend(fromResult) {
     const s = this.app.state, R = s.race, esc = t => String(t).replace(/[<>&"]/g, '');
@@ -118,7 +168,8 @@ export class RaceLobby {
     const last = R.memory && R.memory.last; $('rl-last').textContent = last && RACERS[last.id] ? `Last race: ${RACERS[last.id].name} beat you by ${last.by.toFixed(2)} s${last.roof ? ', over the roofs' : ''}.` : '';
     $('rl-course-theme').textContent = ld ? `Level ${lv} · Earn ${ld.reward} · Extra star: ${ld.goal}` : `${crs.theme} · open race`;
     const snack = R.snack && s.meals[R.snack] > 0 ? `${RECIPES[R.snack].name} · ${RECIPES[R.snack].effect.toLowerCase()}` : '';
-    const st = $('rl-start'); st.innerHTML = open ? (ld ? `Race · Level ${lv}` : 'Race') + (snack ? `<small>${snack}</small>` : '') : 'Locked'; st.disabled = !open; st.classList.toggle('is-locked', !open);
+    const st = $('rl-start'); st.innerHTML = open ? 'Solo' + `<small>${snack || (ld ? `Level ${lv} · vs CPU racers` : 'vs CPU racers')}</small>` : 'Locked'; st.disabled = !open; st.classList.toggle('is-locked', !open);
+    { const on = $('rl-online'); on.disabled = !open; on.classList.toggle('is-locked', !open); }
     this.canvases = [{ el: $('rl-canvas'), id: this.view, locked: !open }]; this.run();
   }
 

@@ -574,7 +574,7 @@ const app = {
   },
 };
 
-const BUILD = '0.81';
+const BUILD = '0.83';
 function boot(restored) {
   app.state = loadSave(restored); logEvent('session', { build: BUILD, w: innerWidth, h: innerHeight, dpr: +(devicePixelRatio || 1).toFixed(1), level: (app.state.race || {}).level || 0, standalone: !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) });
   for (const id in CHARACTERS) { const im = new Image(); im.src = CHARACTERS[id].img; app.img[id] = im; const at = new Image(), load = () => { if (!at.src) at.src = 'assets/' + id + '-atlas.webp'; }; app.atlas[id] = at; if (app.state.char === id) load(); else setTimeout(load, 2500); } // your own spirit's sheet first; the other one (about 1 MB) follows once the title is up
@@ -613,6 +613,7 @@ function boot(restored) {
   $('hud-seed-pill').addEventListener('click', () => { sfx.tap(); app.openGames(); });
   setInterval(() => { if (app.screen === 'home' && !$('guide').hidden && $('sheet').hidden) app.renderGuide(); }, 1000); // the growing countdown in the guide stays live
   // a link like …#race=MK2-… opens straight on that friend's run
+  { const lm = /[#&]live=([A-Za-z0-9]{4})\b/.exec(location.hash || ''); if (lm) { app.pendingLive = lm[1].toUpperCase(); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* fine */ } if (app.state.char && app.state.race.taught) setTimeout(() => { app.closeSheet(); app.startRivalry(); setTimeout(() => app.lobby.liveJoin(app.pendingLive), 400); }, 600); } } // a live-race link joins the race by itself
   { const hm = /[#&]race=([A-Za-z0-9-]+)/.exec(location.hash || ''); if (hm) { app.pendingCode = hm[1].toUpperCase(); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* fine */ } if (app.state.char) setTimeout(() => { app.closeSheet(); app.startRivalry(); setTimeout(() => app.lobby.friend(), 400); }, 600); } }
   $('home-road').addEventListener('click', () => { sfx.tap(); app.openRoad(); });
   $('home-how').addEventListener('click', () => { sfx.tap(); app.openHow(); });

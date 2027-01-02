@@ -201,7 +201,7 @@ export class RivalRun {
     for (const id of ['run-home', 'run-home2', 'run-turn-back']) $(id).addEventListener('click', () => { sfx.tap(); this.app.goHome(); });
     $('run-share').addEventListener('click', () => { sfx.tap(); this.app.invite(); });
     $('run-code-copy').addEventListener('click', () => { sfx.tap(); const b = $('run-code-copy'), code = this.app.state.race.myCode; try { navigator.clipboard.writeText(code).then(() => { b.textContent = 'Copied ✓'; }, () => { b.textContent = 'Hold the code to copy'; }); } catch (e) { b.textContent = 'Hold the code to copy'; } });
-    $('run-again').addEventListener('click', () => { sfx.tap(); if (this.rematch) logEvent('rematch', { by: this.rematch.by }); if (this.rematch) this.start({ course: this.courseId, level: this.freeRun ? undefined : this.level, pick: this.opts.pick }); else this.start(this.opts && this.opts.pick ? { pick: this.opts.pick } : undefined); }); // a rematch keeps the same course; otherwise the next race moves on
+    $('run-again').addEventListener('click', () => { sfx.tap(); if (this.live) { this.app.lobby.liveAgain(); return; } if (this.rematch) logEvent('rematch', { by: this.rematch.by }); if (this.rematch) this.start({ course: this.courseId, level: this.freeRun ? undefined : this.level, pick: this.opts.pick }); else this.start(this.opts && this.opts.pick ? { pick: this.opts.pick } : undefined); }); // a rematch keeps the same course; otherwise the next race moves on
     $('run-res-road').addEventListener('click', e => { const b = e.target.closest('[data-replay]'); if (!b) return; sfx.tap(); logEvent('replay_level', { level: +b.dataset.replay }); this.start({ level: +b.dataset.replay, pick: this.opts && this.opts.pick }); });
     $('run-lobby-btn').addEventListener('click', () => { sfx.tap(); this.stop(); this.app.lobby.open(); });
     $('run-mirror').addEventListener('click', () => { sfx.tap(); const s = this.app.state.settings; s.raceMirror = !s.raceMirror; this.app.save(); $('screen-run').classList.toggle('is-mirrored', !!s.raceMirror); });
@@ -280,9 +280,10 @@ export class RivalRun {
     const pick = opts.pick || s.race.racer || s.char, ids = lineup(RACERS[pick] ? pick : 'panther'); // the player's racer, then the other three: nobody appears twice
     this.me = racer(ids[0], true);
     this.racers = opts.solo ? [this.me] : ids.map((id, i) => (i ? racer(id, false) : this.me));
+    this.live = null; if (opts.live) { const L = opts.live, rm = racer(RACERS[L.racer] ? L.racer : 'oni', false); rm.net = true; rm.key = 'net'; rm.name = L.name; rm.snaps = []; this.racers = [this.me, rm]; this.live = { link: L.link, rm, sendAt: 0, sentDone: false, waitSaid: false }; this.ghost = null; } // a live friend race: you and one real player, no CPU racers
     this.snack = full && s.race.snack && s.meals[s.race.snack] > 0 ? s.race.snack : null; this.me.bun = this.snack === 'bun'; this.bunStart = this.me.bun; if (this.snack === 'jam') this.me.meter = 33; this.me.skewer = this.snack === 'skewer'; // one snack rides along: it is not the item slot // a baked bun rides along as a bubble: it is not the item slot
     if (opts.teach) { const demo = this.racers.find(q => !q.human && q.id === (this.me.id === 'saint' ? 'kuku' : 'saint')); demo.x = 3 * H; } // one friendly rival runs just ahead and shows each move
-    { const mem = (s.race.memory || {}).last, bots = this.racers.filter(q => !q.human); this.rival = full && bots.length ? (bots.find(q => mem && q.id === mem.id) || bots[(s.race.races || 0) % bots.length]) : null; this.rv = { passes: 0, lost: 0, hitThem: 0, hitMe: 0 }; this.quip = null; this.quipAt = -9; this.saidRival = false; this.musicOn = false; this.crowd = false; }
+    { const mem = (s.race.memory || {}).last, bots = this.racers.filter(q => !q.human); this.rival = full && bots.length && !this.live ? (bots.find(q => mem && q.id === mem.id) || bots[(s.race.races || 0) % bots.length]) : null; this.rv = { passes: 0, lost: 0, hitThem: 0, hitMe: 0 }; this.quip = null; this.quipAt = -9; this.saidRival = false; this.musicOn = false; this.crowd = false; }
     for (const q of this.racers) if (!q.human && q.id === 'kuku' && this.rng() < 0.35) q.nap = 0.3 + this.rng() * 0.3; // now and then Kuku sleeps through "GO"
     this.fxs = []; this.traps = []; this.shots = []; this.bolts = []; this.breaks = []; this.pops = []; this.fxp.list.length = 0;
     this.t = 0; this.goAt = 1e9; this.gems = 0; this.cut = null; this.unlocks = []; this.stretch = false; this.count = 3.4; this.ended = false; this.paused = false; this.acc = 0; this.firstBox = !s.rivalry.rushTaught; if (opts.teach) this.count = 0.9; this.intro = opts.teach || opts.auto ? 0 : 1.9; // the start: a close look at your racer, then the line-up and 3 2 1
@@ -290,6 +291,7 @@ export class RivalRun {
     $('run-result').hidden = true; $('run-paused').hidden = true;
     $('screen-run').classList.toggle('is-mirrored', !!s.settings.raceMirror); $('screen-run').classList.remove('is-ended'); $('screen-run').classList.toggle('is-teach', !!opts.teach);
     this.layout(); this.camY = this.ground(0); this.hud();
+    if (this.live) { this.live.hold = !(opts.live.ready && opts.live.ready()); this.live.held = 0; this.live.link.send({ t: 'rdy' }); }
     if (!this.running) { this.running = true; this.last = performance.now(); requestAnimationFrame(n => this.frame(n)); }
   }
   stop() { if (this.running && !this.ended && this.me && this.opts && !this.opts.auto && this.count <= 0) logEvent('race_quit', { course: this.courseId, level: this.level, at: +Math.max(0, Math.min(1, (this.me.x / this.course.len) || 0)).toFixed(2) }); this.running = false; this.waiting = false; this.heldForTurn = false; stopMusic(); }
@@ -352,6 +354,7 @@ export class RivalRun {
   // can an attack land on this racer right now? (a shield or bun still answers it, visibly)
   open(o) { return !o.done && o.safe <= 0 && o.guard <= 0 && !(o.ult > 0); }
   hit(r, kind, secs, attack, from) {
+    if (r.net) { if (attack && !r.done && this.live && this.live.link.open) { this.live.link.send({ t: 'hit', k: kind, s: +secs || 0 }); return true; } return false; } // the friend's own device decides whether it landed (shield, bun) and answers
     if (this.opts.teach) { if (!attack && r.human) { const a = [...this.course.actions].reverse().find(q => q.edge <= r.x + 40) || this.course.actions[0], back = r.x - (a.edge - 1.5 * RUSH.speed);
         if (a && back > 0) { for (const q of this.racers) { q.x -= back; q.y = 0; q.vy = 0; q.ground = true; q.plat = null; q.slide = 0; for (const o of [...this.course.hurdles, ...this.course.gates]) if (o.x > q.x) q.seen.delete(o); } a.taught = false; this.les.miss[a.kind] = (this.les.miss[a.kind] || 0) + 1; this.les.block = true; this.les.done[a.kind] = null; this.say('TRY AGAIN', '#FFF5DF'); sfx.land(); } } return false; } // the first run cannot be lost: a miss is a bounce
     if (r.done || r.safe > 0 || (attack && (r.ult > 0 || r.guard > 0))) { if (attack && from && from.human && !r.human && !r.done) this.say(`${r.name.toUpperCase()} WAS PROTECTED`, '#FFF5DF'); return false; } // guard: nobody is hit by other racers twice in quick succession
@@ -389,6 +392,29 @@ export class RivalRun {
     else if (id === 'cloud') r.float = RUSH.floatSecs; // rides over anything on the ground for a few seconds
     else this.traps.push({ kind: id, x: r.x - 34, from: r, t: 0 });
     if (r.human) { this.say(id === 'dash' ? 'SPEED BOOST!' : POWERS[id].name.toUpperCase() + '!', '#FFF5DF'); this.hud(); }
+  }
+  // ---- live friend race: the friend's racer is drawn from what their device reports ----
+  netSend(dt) {
+    const L = this.live, m = this.me; if (!L.link.open) return;
+    if (m.done && !L.sentDone) { L.sentDone = true; L.link.send({ t: 'done', e: +(m.done - this.goAt).toFixed(2) }); }
+    L.sendAt -= dt; if (L.sendAt > 0) return; L.sendAt = 0.066;
+    L.link.send({ t: 's', x: +m.x.toFixed(1), y: +m.y.toFixed(1), vy: Math.round(m.vy), v: Math.round(this.speed(m)), g: m.ground ? 1 : 0, sl: m.slide > 0 ? 1 : 0, st: m.stun > 0 ? 1 : 0, sk: m.stunKind || '', d: m.dash > 0 ? 1 : 0, sh: m.shield > 0 || m.bun ? 1 : 0, u: m.ult > 0 ? 1 : 0, fl: m.float > 0 ? 1 : 0 });
+  }
+  netMsg(m) {
+    const L = this.live; if (!L || !this.running) return; const rm = L.rm, num = v => (Number.isFinite(+v) ? +v : 0);
+    if (m.t === 's') { rm.snaps.push({ at: performance.now(), x: Math.max(0, Math.min(this.course.len + 4000, num(m.x))), y: Math.max(0, Math.min(2000, num(m.y))), vy: num(m.vy), v: Math.max(0, Math.min(3000, num(m.v))), g: !!m.g, sl: !!m.sl, st: !!m.st, sk: typeof m.sk === 'string' ? m.sk.slice(0, 8) : '', d: !!m.d, sh: !!m.sh, u: !!m.u, fl: !!m.fl }); if (rm.snaps.length > 24) rm.snaps.shift(); }
+    else if (m.t === 'hit') { if (this.ended || this.count > 0 || this.me.done || RUSH.stun[m.k] === undefined) return; const ok = this.hit(this.me, m.k, RUSH.stun[m.k], true, rm); L.link.send({ t: 'hr', ok: ok ? 1 : 0 }); }
+    else if (m.t === 'hr') { if (this.ended) return; if (m.ok) { this.me.st.hits++; this.me.meter = Math.min(100, this.me.meter + RUSH.meter.hit); sfx.special(); this.say('DIRECT HIT!', '#D6A447'); } else { sfx.nope(); this.say(rm.name.toUpperCase() + ' BLOCKED IT', '#FFF5DF'); } }
+    else if (m.t === 'rdy') L.hold = false;
+    else if (m.t === 'done') { const e = num(m.e); if (e > 5 && e < 900 && !rm.done && this.goAt < 1e8) rm.done = this.goAt + e; }
+  }
+  netGone() { const L = this.live; if (!L) return; L.rm.left = true; if (this.running && !this.ended && !L.rm.done) this.say(L.rm.name.toUpperCase() + ' LEFT THE RACE', '#FFF5DF'); }
+  netMove(r, dt) {
+    const s = r.snaps, now = performance.now() - 110; // drawn a tenth of a second in the past, between two reports, so it moves smoothly
+    if (r.warn > 0) { r.warn -= dt; if (r.warn <= 0) { this.spawn('lightning', r.x, r.y + 1.25 * H, 3.2); this.hit(r, 'zap', RUSH.stun.zap, true, r.warnFrom); } }
+    if (!s.length) return; let i = s.length - 1; while (i > 0 && s[i].at > now) i--; const a = s[i], b = s[i + 1] || a, f = b === a ? 0 : Math.max(0, Math.min(1, (now - a.at) / Math.max(1, b.at - a.at)));
+    let x = a.x + (b.x - a.x) * f; if (b === a && !a.st) x += a.v * Math.max(0, Math.min(0.4, (now - a.at) / 1000)); // no newer report yet: carry on at the last speed for a moment
+    r.x = r.done ? Math.max(r.x, x) : x; r.y = a.y + (b.y - a.y) * f; r.vy = b.vy; r.ground = b.g && r.y < 2; r.slide = b.sl ? 0.2 : 0; r.stun = b.st ? 0.2 : 0; r.stunLen = 0.45; r.stunKind = b.sk || 'trip'; r.dash = b.d ? 0.2 : 0; r.shield = b.sh ? 1 : 0; r.ult = b.u ? 0.2 : 0; r.float = b.fl ? 0.2 : 0;
   }
   // no attacks in the first seven seconds or on the last clear run to the ribbon
   canAttack(id) { const c = POWERS[id].cat; if (c !== 'off' && !POWERS[id].needsBehind) return true; return this.t - this.goAt >= RUSH.noAttackSecs && this.racers.every(q => q.x < this.course.len - RUSH.quietEndH * H); }
@@ -570,15 +596,17 @@ export class RivalRun {
   }
   tick(dt) {
     if (this.opts.teach && !this.opts.auto) { dt = this.lesson(dt); if (!dt) return; }
+    if (this.live && this.live.hold) { this.live.held += dt; if (!this.live.link.open || this.live.held > 25) this.live.hold = false; else { this.msg = { text: 'WAITING FOR ' + this.live.rm.name.toUpperCase(), color: '#FFF5DF', until: this.t + 0.3 }; return; } this.msg = null; } // nobody starts until both screens are on the start line
     if (this.intro > 0) { this.intro -= dt; return; }
     this.t += dt;
     if (this.count > 0) { const b = Math.ceil(this.count); this.count -= dt / 0.6; if (Math.ceil(this.count) !== b && this.count > 0) sfx.tap(); if (this.count <= 0) { sfx.ready(); if (this.goAt > this.t) this.goAt = this.t; } return; }
-    if (this.ended) { for (const r of this.racers) this.move(r, dt); return; }
+    if (this.ended) { for (const r of this.racers) if (r.net) this.netMove(r, dt); else this.move(r, dt); return; }
     if (!this.musicOn && !this.opts.auto) { this.musicOn = true; startMusic(this.courseId); }
     if (this.rival && !this.saidRival && this.t - this.goAt > 0.6) { this.saidRival = true; this.quipAt = -9; this.rivalSay('you'); if (this.quip) { this.quip.hello = true; this.quip.until = this.t + 2.4; } }
     if (!this.crowd && this.me.x > this.course.len - RUSH.quietEndH * H) { this.crowd = true; sfx.crowd(); }
     const before = this.places();
-    for (const r of this.racers) { if (!r.human || this.opts.auto) this.think(r, this.opts.teach && !r.human); this.move(r, dt); }
+    for (const r of this.racers) { if (r.net) { this.netMove(r, dt); continue; } if (!r.human || this.opts.auto) this.think(r, this.opts.teach && !r.human); this.move(r, dt); }
+    if (this.live) this.netSend(dt);
     if (!this.me.done && this.splits.length < SPLITS - 1 && this.me.x >= this.course.len * (this.splits.length + 1) / SPLITS) this.splits.push(+(this.t - this.goAt).toFixed(2));
     if (!this.opts.teach && this.racers.length > 1 && !this.me.done) { const pl = this.places().indexOf(this.me); // every place gained is called out
       if (this.lastPl !== undefined && pl < this.lastPl && this.t - this.goAt > 2 && this.t - (this.callAt || -9) > 1.5) { this.callAt = this.t; this.say(['1ST!', '2ND!', '3RD!'][pl] || '', '#D6A447'); sfx.reaction(); buzz(15); }
@@ -608,7 +636,8 @@ export class RivalRun {
     }
     if (!this.stretch && this.me.x > this.course.len * 0.85) { this.stretch = true; this.say('FINAL STRETCH!', '#D6A447'); sfx.ready(); }
     const others = this.racers.filter(r => !r.human);
-    if (this.me.done || (others.length && others.every(r => r.done) && this.t - Math.max(...others.map(r => r.done)) > RUSH.graceSecs)) this.finish();
+    if (this.live && this.me.done && !this.live.rm.done && !this.live.rm.left && this.live.link.open && this.t - this.me.done < 15) { if (!this.live.waitSaid) { this.live.waitSaid = true; this.msg = { text: 'WAITING FOR ' + this.live.rm.name.toUpperCase(), color: '#FFF5DF', until: this.t + 15 }; } } // both times are needed to name the winner
+    else if (this.me.done || (others.length && others.every(r => r.done) && this.t - Math.max(...others.map(r => r.done)) > RUSH.graceSecs)) { if (this.live && this.msg && this.live.waitSaid) this.msg = null; this.finish(); }
     if (this.t % 0.1 < dt) this.hud();
   }
 
@@ -656,6 +685,7 @@ export class RivalRun {
     else if (!teach && won) note = newBest ? 'A new personal best.' : !me.roof ? 'You have not tried the roof yet.' : '';
     if (!this.memoed && !test) { this.memoed = true; R.memory = R.memory || {}; if (!won && first.done && me.done) R.memory.last = { id: first.id, by: +(me.done - first.done).toFixed(2), roof: !!first.roof && !me.roof }; else R.memory.last = null; this.app.save(); }
     if (this.rival && !teach && me.done) { const v = this.rival, d = v.done ? v.done - me.done : 0, beat = order.indexOf(me) < order.indexOf(v); let rn = v.done ? (beat ? `You beat your rival ${v.name} by ${Math.abs(d).toFixed(2)} s.` : `Your rival ${v.name} beat you by ${Math.abs(d).toFixed(2)} s.`) : `You finished ahead of your rival ${v.name}.`; if (this.rv.passes) rn += ` You passed ${v.name} ${this.rv.passes === 1 ? 'once' : this.rv.passes + ' times'}.`; rn += ` ${v.name}: “${QUIPS[v.id][beat ? 'lose' : 'win']}”`; if (first === v) note = note.replace(/^.*? beat you by [\d.]+ s\.\s?/, ''); note = rn + ' ' + note; }
+    if (this.live && !teach) { const v = this.live.rm; note = v.done && me.done ? (me.done < v.done ? `You beat ${v.name} by ${(v.done - me.done).toFixed(2)} s.` : `${v.name} beat you by ${(me.done - v.done).toFixed(2)} s.`) : v.left ? `${v.name} left before the finish.` : me.done ? `${v.name} did not finish in time.` : `${v.name} finished first.`; }
     if (this.ghost && !this.ghost.self && me.done) { const d = me.done - this.ghost.time; note = (d < 0 ? `You beat ${this.ghost.name}'s recorded run by ${(-d).toFixed(2)} s. ` : `${this.ghost.name}'s recorded run beat you by ${d.toFixed(2)} s. `) + note; }
     if (!this.logged && !this.opts.auto && me.done) { this.logged = true; logEvent('race_end', { course: this.courseId, level: this.level, place: place + 1, secs: +me.done.toFixed(2), pb: !!(this.pb && this.pb.prev && this.pb.t < this.pb.prev), trips: me.st.trips || 0, knocked: me.st.knocked || 0, dealt: me.st.hits || 0, blocks: me.st.blocks || 0, evades: me.st.evades || 0, items: Object.values(me.st.used || {}).reduce((q, v) => q + v, 0), flow: me.st.flow || 0, stars: me.st.stars || 0, teach }); }
     this.rematch = null; if (this.rival && !teach && me.done && this.rival.done && order.indexOf(me) > order.indexOf(this.rival) && me.done - this.rival.done < 1) this.rematch = { name: this.rival.name, by: +(me.done - this.rival.done).toFixed(2) };
@@ -683,10 +713,11 @@ export class RivalRun {
     const passLine = earned, misLine = '', huntLine = '';
     $('run-res-road').innerHTML = passLine + misLine + huntLine + (teach ? (S.gotSeed ? '<span>+1 Cloud Wheat seed • Grow wheat for a shield bun.</span>' : '') : `${road ? `<span class="res-pass"><b>Unlocked: ${road.split(':')[0].split(' · ')[0]}</b></span>` : ''}<b>${ahead}</b>`); if (road && !teach) $('run-res-note').textContent = (note + ' ' + road).trim();
     $('run-result').classList.toggle('is-teach', teach); $('run-again').textContent = teach || (S.firstFinish && nextN) ? 'Next Race' : this.rematch ? `Rematch ${this.rematch.name} · lost by ${this.rematch.by.toFixed(2)} s` : nextN ? 'Retry' : 'Next Race'; if (this.rematch && (teach || (S.firstFinish && nextN))) this.rematch = null; $('run-home2').textContent = teach && S.gotSeed ? 'Plant wheat' : 'Garden';
+    if (this.live) $('run-again').textContent = this.live.link.open ? 'Rematch ' + this.live.rm.name : 'Race again';
     this.resPlace = place; this.resWon = won;
     $('run-res-title').textContent = teach ? `${nth[place]} place • Peach won back` : won ? 'You win!' : nth[place] + ' place';
     if (teach) { this.caption(''); this.setCue(null); }
-    { const t0 = order[0].done; $('run-res-list').innerHTML = order.map((r, i) => `<li class="${r.human ? 'is-me' : ''}" style="--i:${i}"><b>${i + 1}<small>${['st', 'nd', 'rd', 'th'][i]}</small></b><i style="background-image:url(assets/r_${r.id}_${RACERS[r.id].anim.face[0]}.webp)"></i><span>${r.human ? (this.app.state.race.name || r.name) : r.name}<small>${r.human ? 'YOU · ' + RACERS[r.id].name : 'CPU'}</small></span><em>${r.done ? (i && t0 ? '+' + (r.done - t0).toFixed(1) + ' s' : clock(r.done)) : '—'}</em></li>`).join(''); } // the scoreboard: big place, face, name, time or gap
+    { const t0 = order[0].done; $('run-res-list').innerHTML = order.map((r, i) => `<li class="${r.human ? 'is-me' : ''}" style="--i:${i}"><b>${i + 1}<small>${['st', 'nd', 'rd', 'th'][i]}</small></b><i style="background-image:url(assets/r_${r.id}_${RACERS[r.id].anim.face[0]}.webp)"></i><span>${r.human ? (this.app.state.race.name || r.name) : r.name}<small>${r.human ? 'YOU · ' + RACERS[r.id].name : (r.net ? 'LIVE' : 'CPU')}</small></span><em>${r.done ? (i && t0 ? '+' + (r.done - t0).toFixed(1) + ' s' : clock(r.done)) : '—'}</em></li>`).join(''); } // the scoreboard: big place, face, name, time or gap
     $('run-res-reward').innerHTML = teach ? '' : `<b class="rw rw--c">+${S.reward || reward}<small>crystals</small></b><b class="rw rw--s">+1<small>seed</small></b>` + (S.xp ? `<b class="rw rw--x">+${S.xp}<small>pass XP</small></b>` : '');
     $('run-res-stats').innerHTML = [['Time', secs(me.done)], ['Best', secs(R.best[this.runKey]) + (newBest ? ' · new' : '')], ['Spirit Stars', me.st.stars || 0], ['Best flow', '×' + (me.st.flow || 0)], ['Opponents hit', me.st.hits], ['Obstacles avoided', me.st.dodges]].map(([k, v]) => `<span><small>${k}</small><b>${v}</b></span>`).join('');
     this.app.lobby.progress($('run-res-unlock'));
@@ -868,7 +899,7 @@ export class RivalRun {
     if (this.count > 0 && !(this.intro > 0) && !this.opts.teach) { // the roster: who is racing, yours first, while 3 2 1 counts
       const ids = [me, ...this.racers.filter(r => !r.human)], al = Math.min(1, this.count / 0.3), R0 = Math.min(30, this.safe.h * 0.075), ry = this.safe.t + this.safe.h * 0.28;
       ids.forEach((r, i) => { const rx = this.actL + this.actW * (0.2 + 0.2 * i); ctx.globalAlpha = al; ctx.fillStyle = r.human ? '#F6CB45' : '#FFF8E8'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(rx, ry, R0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        drawRacerCell(ctx, art, ready, r.id, 'face', 0, rx, ry + R0 * 0.78, R0 * 1.75, al); ctx.globalAlpha = al; ctx.font = `700 ${Math.round(R0 * 0.46)}px Fredoka, Arial, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; const tag = r.human ? 'YOU' : 'CPU', tw = ctx.measureText(tag).width + 12; ctx.fillStyle = r.human ? INK : '#FFF8E8'; roundRect(ctx, rx - tw / 2, ry + R0 + 3, tw, R0 * 0.62, 6); ctx.fill(); ctx.stroke(); ctx.fillStyle = r.human ? '#FFF8E8' : INK; ctx.fillText(tag, rx, ry + R0 + 5); ctx.globalAlpha = 1; });
+        drawRacerCell(ctx, art, ready, r.id, 'face', 0, rx, ry + R0 * 0.78, R0 * 1.75, al); ctx.globalAlpha = al; ctx.font = `700 ${Math.round(R0 * 0.46)}px Fredoka, Arial, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; const tag = r.human ? 'YOU' : (r.net ? 'LIVE' : 'CPU'), tw = ctx.measureText(tag).width + 12; ctx.fillStyle = r.human ? INK : '#FFF8E8'; roundRect(ctx, rx - tw / 2, ry + R0 + 3, tw, R0 * 0.62, 6); ctx.fill(); ctx.stroke(); ctx.fillStyle = r.human ? '#FFF8E8' : INK; ctx.fillText(tag, rx, ry + R0 + 5); ctx.globalAlpha = 1; });
       ctx.textBaseline = 'alphabetic';
     }
     if (this.intro > 0 && this.iz > 0.05) { // name plate beside your racer while the picture is close
