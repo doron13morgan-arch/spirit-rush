@@ -83,7 +83,7 @@ export class RaceLobby {
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), lv = this.lv, R = this.app.state.race, me = this.liveName(), box = $('run-live');
     const face = id => `<i class="lv-face" style="background-image:url(assets/r_${id}_${RACERS[id].anim.face[0]}.webp)"></i>`, myR = this.view && isUnlocked(R, this.view) ? this.view : (R.racer || this.app.state.char);
     const top = `<header class="lv-top"><button class="round" id="lv-back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Online lobby</h2>${lv && lv.state !== 'wait' ? `<span class="lv-room"><small>ROOM</small><b id="lv-show">${esc(lv.link.code)}</b></span>` : '<span></span>'}</header>`;
-    const slot = (id, name, tags, mine) => `<div class="lv-slot ${mine ? 'is-me' : ''}">${face(id)}<b>${esc(name)}</b><small>${tags}</small><em class="lv-ready">Ready</em></div>`;
+    const slot = (id, name, tags, mine) => `<div class="lv-slot ${mine ? 'is-me' : 'is-them' + (this.lvSeen === name ? '' : ' is-new')}" data-el="${RACERS[id].element || ''}"><span class="lv-rays"></span>${face(id)}<b>${esc(name)}</b><small>${tags}</small><em class="lv-ready">✓ Ready</em></div>`;
     let body;
     if (!lv) body = `<div class="lv-body lv-body--start"><div class="lv-hero">${face(myR)}<span><b>${esc(me)}</b><small>Race a friend live, from anywhere. One of you makes a room, the other joins it.</small></span></div>
       ${note ? `<p class="lv-note">${esc(note)}</p>` : ''}
@@ -100,7 +100,7 @@ export class RaceLobby {
         ${host ? `<button class="btn btn--go lv-big" id="lv-go" ${linked ? '' : 'disabled'}>${linked ? 'Start race' : 'Waiting for a player'}</button>` : `<div class="lv-hold"><span class="lv-spin"></span>${linked ? esc(lv.peer.name) + ' starts the race' : 'Connecting'}</div>`}
         <button class="lv-old" id="lv-leave">Leave room</button></div></div>`;
     }
-    box.innerHTML = top + body; box.hidden = false; this.liveOpen = true; this.app.pendingLive = '';
+    box.innerHTML = `<div class="lv-bg" style="background-image:url(assets/crs_${(lv && (lv.link.host ? this.liveCourse() : lv.peer && lv.peer.course)) || this.liveCourse()}.webp)"></div><i class="lv-petal"></i><i class="lv-petal"></i><i class="lv-petal"></i><i class="lv-petal"></i><i class="lv-petal"></i>` + top + body; box.hidden = false; this.lvSeen = lv && lv.state === 'linked' && lv.peer ? lv.peer.name : null; this.liveOpen = true; this.app.pendingLive = ''; // a player who has just arrived pops in once
     const q = id => box.querySelector('#' + id), on = (id, fn) => { const el = q(id); if (el) el.addEventListener('click', fn); };
     on('lv-back', () => { sfx.tap(); if (this.lv) this.liveDrop(); this.liveHide(); });
     on('lv-leave', () => { sfx.tap(); this.liveDrop(); this.live(); });

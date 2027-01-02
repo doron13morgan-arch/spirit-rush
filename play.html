@@ -1344,6 +1344,38 @@ body #run-res-list li em{color:inherit;opacity:.92}
 .lv-course{position:relative;height:92px;border-radius:16px;background:#ddd center/cover no-repeat;box-shadow:inset 0 0 0 3px #38251D;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:8px 12px;color:#FFF8E8}.lv-course::before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 30%,rgba(30,18,12,.75))}.lv-course small,.lv-course b{position:relative}.lv-course small{font:800 10px/1 var(--font-body);letter-spacing:.12em;text-transform:uppercase;opacity:.9}.lv-course b{font:700 20px/1.1 var(--font-display)}
 .lv-hold{display:flex;align-items:center;justify-content:center;gap:10px;min-height:64px;border-radius:999px;background:rgba(56,37,29,.1);font:700 16px/1.2 var(--font-body)}
 @media (orientation:landscape) and (max-height:520px){.lv-body--room{flex-direction:row;max-width:none;gap:14px}.lv-body--room .lv-slots{flex:1.25}.lv-body--room .lv-side{flex:1;justify-content:center}.lv-slot{min-height:0}.lv-slot .lv-face{width:84px;height:84px}.lv-top{margin-bottom:8px}.lv-body--start{max-width:none;display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;align-content:start}.lv-body--start .lv-hero,.lv-body--start .lv-note,.lv-body--start .lv-old{grid-column:1/-1}.lv-body--start .lv-or{display:none}.lv-course{height:76px}}
+
+/* build 0.86: a livelier online lobby: the course behind it, bouncing racers, sunburst slots, a big VS */
+.lv-screen{background:#F1E6CF;isolation:isolate}
+.lv-bg{position:absolute;inset:0;z-index:-2;background:center/cover no-repeat;opacity:.55;filter:saturate(1.15)}
+.lv-screen::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(rgba(255,243,214,.88),rgba(255,243,214,.5) 38%,rgba(255,236,200,.82));pointer-events:none}
+.lv-petal{position:absolute;top:-24px;width:14px;height:11px;border-radius:70% 30% 70% 30%;background:#F4A9B8;opacity:.85;z-index:-1;pointer-events:none;animation:lvfall 9s linear infinite}
+.lv-petal:nth-of-type(1){left:8%;animation-delay:-1s}.lv-petal:nth-of-type(2){left:28%;animation-delay:-5s;animation-duration:11s;background:#FBD0D8}.lv-petal:nth-of-type(3){left:52%;animation-delay:-3s;animation-duration:8s}.lv-petal:nth-of-type(4){left:72%;animation-delay:-7s;animation-duration:12s;background:#FBD0D8}.lv-petal:nth-of-type(5){left:90%;animation-delay:-2s;animation-duration:10s}
+@keyframes lvfall{to{transform:translate(-60px,110vh) rotate(540deg)}}
+.lv-top h2{font:400 30px/1 var(--font-action);letter-spacing:.03em;color:#FFF8E8;-webkit-text-stroke:6px #38251D;paint-order:stroke fill;text-shadow:0 4px 0 #38251D}
+.lv-room{transform:rotate(3deg);background:#F6CB45;color:#38251D;box-shadow:0 4px 0 #38251D,inset 0 0 0 3px #38251D;border-radius:12px;padding:6px 16px}.lv-room small{opacity:1}
+.lv-slot{overflow:hidden;background:#FFF1C9;gap:2px}
+.lv-slot.is-me{background:linear-gradient(180deg,#FFE58A,#F6CB45)}.lv-slot.is-them{background:linear-gradient(180deg,#FFC9B5,#F08C6C)}
+.lv-rays{position:absolute;left:50%;top:44%;width:340px;height:340px;margin:-170px 0 0 -170px;background:repeating-conic-gradient(rgba(255,255,255,.42) 0 12deg,transparent 12deg 24deg);border-radius:50%;animation:lvrays 26s linear infinite;pointer-events:none;-webkit-mask-image:radial-gradient(circle,#000 30%,transparent 70%);mask-image:radial-gradient(circle,#000 30%,transparent 70%)}
+@keyframes lvrays{to{transform:rotate(360deg)}}
+.lv-slot>*:not(.lv-rays){position:relative}
+.lv-slot .lv-face{width:128px;height:128px;border-radius:0;background-color:transparent;box-shadow:none;filter:drop-shadow(0 6px 0 rgba(56,37,29,.22));animation:lvbob 1.5s ease-in-out infinite}.lv-slot.is-them .lv-face{animation-delay:-.7s}
+@keyframes lvbob{50%{transform:translateY(-7px) rotate(-2deg)}}
+.lv-slot b{font:700 21px/1.1 var(--font-display);color:#38251D}.lv-slot small{color:#5B4033;background:rgba(255,248,232,.75);padding:3px 9px;border-radius:999px;margin-top:3px}
+.lv-slot.is-new{animation:lvpop .55s cubic-bezier(.2,1.6,.4,1) both}@keyframes lvpop{from{transform:scale(.4) rotate(-8deg);opacity:0}}
+.lv-ready{background:#2F6B57;font-size:11px;padding:4px 9px;box-shadow:0 2px 0 #1C4A3B;animation:lvtick 2.4s ease-in-out infinite}@keyframes lvtick{8%{transform:scale(1.18)}16%{transform:scale(1)}}
+.lv-slot.is-empty{background:rgba(255,248,232,.72);border:4px dashed #38251D;animation:lvwait 1.6s ease-in-out infinite}@keyframes lvwait{50%{border-color:rgba(56,37,29,.35)}}
+.lv-slot.is-empty b{font-size:17px}
+.lv-vsm{display:grid;place-items:center;width:58px;height:58px;margin:0 -16px;z-index:2;border-radius:50%;background:#D9553A;color:#FFF8E8;font:400 26px/1 var(--font-action);box-shadow:0 4px 0 #38251D,inset 0 0 0 3px #38251D;transform:rotate(-8deg);animation:lvvs 1.8s ease-in-out infinite}@keyframes lvvs{50%{transform:rotate(-8deg) scale(1.12)}}
+.lv-course{height:104px;box-shadow:inset 0 0 0 3px #38251D,0 4px 0 #38251D}.lv-course b{font-size:22px}
+.lv-big:not([disabled]){animation:lvglow 1.6s ease-in-out infinite}@keyframes lvglow{50%{filter:brightness(1.12);transform:translateY(-2px)}}
+.lv-hold{background:#FFF8E8;box-shadow:inset 0 0 0 3px #38251D}
+.lv-hero{background:linear-gradient(180deg,#FFE58A,#F6CB45);box-shadow:inset 0 0 0 3px #38251D,0 4px 0 #38251D}.lv-hero .lv-face{width:92px;height:92px;border-radius:0;background-color:transparent;box-shadow:none;animation:lvbob 1.5s ease-in-out infinite}.lv-hero small{color:#5B4033}
+.lv-join input{box-shadow:0 4px 0 #38251D}.lv-old{color:#5B4033}
+.lv-note{background:rgba(255,248,232,.85);border-radius:999px;padding:0 10px}.lv-note:empty{display:none}
+@media (orientation:landscape) and (max-height:520px){.lv-slot .lv-face{width:96px;height:96px}.lv-course{height:80px}.lv-top h2{font-size:26px}}
+@media (prefers-reduced-motion:reduce){.lv-petal,.lv-rays,.lv-slot .lv-face,.lv-hero .lv-face,.lv-vsm,.lv-ready,.lv-big,.lv-slot.is-empty,.lv-slot.is-new{animation:none!important}}
+body[data-calm] .lv-petal,body[data-calm] .lv-rays,body[data-calm] .lv-slot .lv-face,body[data-calm] .lv-vsm,body[data-calm] .lv-big{animation:none!important}
 </style>
 <script type="module" src="js/main.js"></script>
 </body>
