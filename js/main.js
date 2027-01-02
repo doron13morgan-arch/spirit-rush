@@ -428,7 +428,8 @@ const app = {
     let last = null, k = 0;
     const stops = ROAD.map(l => { const done = lv >= l.n, next = l.n === at, c = l.course && courseOf(l.course); let head = '';
       const dx = Math.round(Math.sin(k++ * 1.1) * 26);
-      return head + `<li class="path-stop ${done ? 'pst-done' : next ? 'pst-next' : 'pst-locked'}" style="--dx:${dx}%"><button data-stop="${l.n}" aria-label="Level ${l.n}${done ? ', finished' : next ? ', next' : ', locked'}">${next && face ? `<i class="path-me" style="background-image:url(assets/r_${me}_${face[0]}.webp)"></i>` : ''}${l.soon ? '…' : l.n}</button><span>${done ? starText(starsOf(R, l.n)) : ''}</span><small>${l.reward}${c ? `<em>${c.name}</em>` : ''}</small></li>`; }).join('');
+      if (l.course !== last) { head = (last === null ? '' : '</div></li>') + `<li class="path-world ${lv + 1 >= l.n ? '' : 'pw-locked'}" style="--bg:url(assets/crs_${l.course}.webp)"><b class="path-name">${c ? c.name : ''}</b><div class="path-stops">`; last = l.course; } // each stretch of the path sits in its own world
+      return head + `<div class="path-stop ${done ? 'pst-done' : next ? 'pst-next' : 'pst-locked'}" style="--dx:${dx}%"><button data-stop="${l.n}" aria-label="Level ${l.n}${done ? ', finished' : next ? ', next' : ', locked'}">${next && face ? `<i class="path-me" style="background-image:url(assets/r_${me}_${face[0]}.webp)"></i>` : ''}${l.soon ? '…' : l.n}</button><span>${done ? starText(starsOf(R, l.n)) : ''}</span><small>${l.reward}</small></div>`; }).join('') + '</div></li>';
     const nx = nextStarReward(R), total = totalStars(R), all = BUILT_LEVELS * 3;
     const card = n => { const l = ROAD.find(x => x.n === n) || ROAD[0], done = lv >= l.n, next = l.n === at, miss = done ? missing(l) : [];
       const line = l.soon ? 'Coming in a later update.' : done ? (miss.length ? 'Stars left: ' + miss.join(' · ') : 'All three stars earned.') : next ? `${l.opens}. Extra star: ${l.goal}.` : `Finish Level ${l.n - 1} to open this.`;
@@ -574,7 +575,7 @@ const app = {
   },
 };
 
-const BUILD = '0.83';
+const BUILD = '0.84';
 function boot(restored) {
   app.state = loadSave(restored); logEvent('session', { build: BUILD, w: innerWidth, h: innerHeight, dpr: +(devicePixelRatio || 1).toFixed(1), level: (app.state.race || {}).level || 0, standalone: !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) });
   for (const id in CHARACTERS) { const im = new Image(); im.src = CHARACTERS[id].img; app.img[id] = im; const at = new Image(), load = () => { if (!at.src) at.src = 'assets/' + id + '-atlas.webp'; }; app.atlas[id] = at; if (app.state.char === id) load(); else setTimeout(load, 2500); } // your own spirit's sheet first; the other one (about 1 MB) follows once the title is up

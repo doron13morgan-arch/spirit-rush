@@ -117,7 +117,7 @@ export const ROAD = [
   { n: 3, course: 'petal', reward: 'Kitchen', opens: 'Bake a Cloud Bun: it blocks one hit', goal: 'Pass a rival' },
   { n: 4, course: 'bamboo', reward: 'Stormberry', opens: 'Storm Jam: start a race with 33% Spirit. Fireball joins the boxes', goal: 'Run the high trail' },
   { n: 5, course: 'lantern', reward: 'Fire Pepper', opens: 'Pepper Skewer: a longer first Dash. Banana joins the boxes', goal: 'Pop 4 boxes' },
-  { n: 6, course: 'ember', reward: 'Ember trail', opens: 'A look for your racer. Cloud joins the boxes', goal: 'Land a Cloud Skip' },
+  { n: 6, course: 'ember', reward: 'Ember trail', opens: 'A look for your racer. Cloud and the Storm Wheel join the boxes', goal: 'Land a Cloud Skip' },
   { n: 7, course: 'arena', reward: 'Sticky Mochi', opens: 'Spirit Arena. Rivals race harder and boxes come in pairs', goal: 'Hit 2 rivals', diff: 'competitive', hard: true },
   { n: 8, course: 'bamboo', reward: 'Radish Bomb', opens: 'Bamboo Bend at night pace', goal: 'Block 2 hits', diff: 'competitive', hard: true },
   { n: 9, course: 'lantern', reward: 'Golden Fruit', opens: 'The comeback item: last place only', goal: 'Finish in the top 2', diff: 'expert', hard: true },

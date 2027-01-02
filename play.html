@@ -1307,6 +1307,17 @@ body #run-res-list li em{color:inherit;opacity:.92}
 .btn.rl-online{background:#D9553A;color:#FFF8E8;box-shadow:0 5px 0 #A33A24}.btn.rl-online small{color:#FFF8E8}.btn.rl-online:active{transform:translateY(3px);box-shadow:0 2px 0 #A33A24}
 .rl-online.is-locked{filter:grayscale(1);opacity:.6}
 #rl-friend{display:none!important}
+
+/* build 0.84: the path runs through the five worlds */
+.path{gap:0;padding:0 0 18px;align-items:stretch;border-radius:18px}
+.path-world{position:relative;display:block;padding:34px 0 18px;overflow:hidden;isolation:isolate}
+.path-world::before{content:"";position:absolute;inset:0;z-index:-2;background:var(--bg) center/cover no-repeat}
+.path-world::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(rgba(255,248,232,.72),rgba(255,248,232,.18) 26%,rgba(255,248,232,.18) 74%,rgba(255,248,232,.72))}
+.path-world.pw-locked::before{filter:grayscale(.9) brightness(1.05);opacity:.75}
+.path-name{position:absolute;top:8px;left:50%;transform:translateX(-50%);padding:4px 14px;border-radius:999px;background:#38251D;color:#FFF8E8;font:700 13px/1.2 var(--font-display);letter-spacing:.04em;white-space:nowrap}
+.path-stops{display:flex;flex-direction:column;align-items:center;gap:18px}
+.path-stop small{background:rgba(255,248,232,.92);padding:3px 9px;border-radius:999px;margin-top:3px}
+.path-stop span{text-shadow:0 1px 0 #FFF8E8,0 0 6px #FFF8E8}
 </style>
 <script type="module" src="js/main.js"></script>
 </body>

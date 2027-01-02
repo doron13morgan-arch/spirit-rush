@@ -45,6 +45,7 @@ export const POWERS = { // six plain items; the rest of the art pack waits for r
   fireball: { name: 'Fireball', cat: 'off', needsAhead: true, after: 4, verb: 'FIRE', fam: 'strike', tip: 'Roll fire at the racer ahead' },
   bell: { name: 'Shield', cat: 'def', after: 2, verb: 'BLOCK', fam: 'guard', tip: 'Block the next hit' },
   dash: { name: 'Dash', cat: 'spd', after: 1, verb: 'DASH', fam: 'go', tip: 'Sprint for two seconds' },
+  seeker: { name: 'Storm Wheel', cat: 'off', needsAhead: true, after: 6, verb: 'HUNT', fam: 'strike', tip: 'It chases the racer ahead and cannot be jumped. Only a Shield stops it' },
   banana: { name: 'Banana', cat: 'util', needsBehind: true, after: 5, verb: 'DROP', fam: 'trick', tip: 'Drop it. Racers behind slip' },
   cloud: { name: 'Cloud', cat: 'util', after: 6, verb: 'FLOAT', fam: 'go', tip: 'Float over what is on the ground' },
   mochi: { name: 'Sticky Mochi', cat: 'util', needsBehind: true, after: 7, verb: 'DROP', fam: 'trick', tip: 'Drop it. It slows whoever steps in it' },
@@ -124,38 +125,40 @@ export function buildCourse(teach, id = 'petal', gen = null) {
   }
   if (id === 'bamboo') { // low branches: the slide course, with a long high trail
     hills([[0, 0], [150, 0], [165, 1.2], [230, 1.2], [250, 0], [481, 0]]);
-    line(4, 20); box(24, 0, 'dash', true); canopy(42, 2.6); hurdle(60, 'log'); box(74); canopy(92, 2.6); canopy(110, 2.6);
+    const sp = h => { spring(h); for (let i = 0; i < 5; i++) c.gems.push({ x: at(h + 2 + i * 1.3), y: 210 - i * 40, gold: true }); }; // Bamboo Bend: bamboo springs and long slides
+    line(4, 20); box(24, 0, 'dash', true); canopy(42, 2.6); hurdle(60, 'fence'); box(74); canopy(92, 2.6); canopy(110, 2.6);
     fork(126, [[134.5, 148], [151, 164]]); box(140, 0, null, true); water(156, 4); box(170, 0, null, true);
-    hurdle(190, 'crates'); cloud(205); box(236); canopy(254, 2.6); hurdle(272, 'log'); box(286, 0, null, true);
+    sp(184); cloud(205); box(236); canopy(254, 2.6); hurdle(272, 'fence'); box(286, 0, null, true);
     fork(300, [[308.5, 322], [325, 338], [341, 356]]); water(316, 4); box(330, 0, null, true); water(346, 4);
-    canopy(372, 2.6); box(386); hurdle(402, 'log'); box(416, 0, null, true); hurdle(432, 'crates'); line(450, 476, 30, 110);
+    canopy(372, 2.6); box(386); sp(400); box(416, 0, null, true); canopy(434, 2.6); line(450, 476, 30, 110);
     c.actions.sort((a, b) => a.x - b.x); return c;
   }
   if (id === 'lantern') { // rooftops: three forks, the most boxes
     hills([[0, 0], [481, 0]]);
     line(4, 18); box(22, 0, 'dash', true); hurdle(36, 'crates'); fork(50, [[58.5, 72], [75, 88], [91, 104]]); water(66, 4); box(80, 0, null, true); water(96, 4);
-    box(118); canopy(132, 2.6); hurdle(150, 'log'); spring(164); for (let i = 0; i < 5; i++) c.gems.push({ x: at(166 + i * 1.3), y: 210 - i * 40, gold: true }); box(178, 0, null, true);
+    box(118); canopy(132, 2.6); hurdle(150, 'barrel'); spring(164); for (let i = 0; i < 5; i++) c.gems.push({ x: at(166 + i * 1.3), y: 210 - i * 40, gold: true }); box(178, 0, null, true);
     fork(192, [[200.5, 216], [219, 234], [237, 252], [255, 270]]); water(210, 5); box(226, 0, null, true); water(244, 5); box(262, 0, null, true);
     hurdle(290, 'crates'); box(304); cloud(318); canopy(352, 2.6); fork(366, [[374.5, 390], [393, 408]]); box(382, 0, null, true); water(398, 4);
-    box(422, 0, null, true); hurdle(438, 'log'); line(452, 476, 30, 110);
+    box(422, 0, null, true); hurdle(438, 'barrel'); line(452, 476, 30, 110);
     c.actions.sort((a, b) => a.x - b.x); return c;
   }
   if (id === 'arena') { // the stadium: a little of everything, and the longest roof run
     hills([[0, 0], [100, 0], [118, 1], [170, 1], [190, 0], [481, 0]]);
-    line(4, 18); box(22, 0, 'dash', true); hurdle(36, 'crates'); canopy(52, 2.6); box(66); hurdle(82, 'log'); cloud(124);
+    for (const h of [92, 318, 458]) c.gusts.push({ x: at(h), y: 1.3 * H }); // the Arena borrows the petal gusts: jump a fence into one
+    line(4, 18); box(22, 0, 'dash', true); hurdle(36, 'fence'); canopy(52, 2.6); box(66); hurdle(82, 'fox'); cloud(124);
     canopy(160, 2.6); box(176, 0, null, true);
     fork(196, [[204.5, 220], [223, 238], [241, 256], [259, 274], [277, 292]]); water(212, 4); box(228, 0, null, true); water(246, 4); box(264, 0, null, true); water(282, 4);
-    hurdle(308, 'log'); box(322); canopy(338, 2.6); cloud(352); hurdle(386, 'crates'); box(400, 0, null, true);
-    fork(412, [[420.5, 436]]); box(428, 0, null, true); hurdle(448, 'log'); line(458, 476, 30, 110);
+    hurdle(308, 'pumpkins'); box(322); canopy(338, 2.6); cloud(352); hurdle(386, 'fence'); box(400, 0, null, true);
+    fork(412, [[420.5, 436]]); box(428, 0, null, true); hurdle(448, 'fox'); line(458, 476, 30, 110);
     c.actions.sort((a, b) => a.x - b.x); return c;
   }
   if (id === 'ember') { // hills and hazards: two cloud banks to skip
-    hills([[0, 0], [60, 0], [80, 1], [120, 1], [140, -0.4], [200, -0.4], [220, 0.8], [300, 0.8], [330, -0.6], [481, -0.6]]);
-    line(4, 18); box(22, 0, 'dash', true); hurdle(36, 'log'); hurdle(52, 'crates'); box(66); cloud(84);
-    canopy(118, 2.6); hurdle(150, 'log'); box(164, 0, null, true); hurdle(180, 'crates'); canopy(196, 2.6);
+    hills([[0, 0], [60, 0], [80, 1.3], [120, 1.3], [140, -0.6], [200, -0.6], [220, 1.1], [300, 1.1], [330, -0.8], [400, -0.8], [420, 0.4], [481, 0.4]]); // Ember Ridge: the steepest ground, boulders and barrels
+    line(4, 18); box(22, 0, 'dash', true); hurdle(36, 'boulder'); hurdle(52, 'pumpkins'); box(66); cloud(84);
+    canopy(118, 2.6); hurdle(150, 'boulder'); box(164, 0, null, true); hurdle(180, 'barrel'); canopy(196, 2.6);
     fork(212, [[220.5, 236], [239, 254], [257, 272]]); water(228, 4); box(244, 0, null, true); water(262, 4);
-    box(286); hurdle(300, 'log'); cloud(314); hurdle(346, 'crates'); canopy(362, 2.6); box(376, 0, null, true);
-    hurdle(392, 'log'); hurdle(408, 'crates'); box(422, 0, null, true); hurdle(438, 'log'); line(452, 476, 30, 110);
+    box(286); hurdle(300, 'boulder'); cloud(314); hurdle(346, 'pumpkins'); canopy(362, 2.6); box(376, 0, null, true);
+    hurdle(392, 'boulder'); hurdle(408, 'barrel'); box(422, 0, null, true); hurdle(438, 'boulder'); line(452, 476, 30, 110);
     c.actions.sort((a, b) => a.x - b.x); return c;
   }
   c.hills = [[0, 0], [300, 0], [313, 1], [318, 1], [338, -0.6], [481, -0.6]].map(([x, y]) => [at(x), y * H]);
@@ -285,6 +288,9 @@ export class RivalRun {
     if (opts.teach) { const demo = this.racers.find(q => !q.human && q.id === (this.me.id === 'saint' ? 'kuku' : 'saint')); demo.x = 3 * H; } // one friendly rival runs just ahead and shows each move
     { const mem = (s.race.memory || {}).last, bots = this.racers.filter(q => !q.human); this.rival = full && bots.length && !this.live ? (bots.find(q => mem && q.id === mem.id) || bots[(s.race.races || 0) % bots.length]) : null; this.rv = { passes: 0, lost: 0, hitThem: 0, hitMe: 0 }; this.quip = null; this.quipAt = -9; this.saidRival = false; this.musicOn = false; this.crowd = false; }
     for (const q of this.racers) if (!q.human && q.id === 'kuku' && this.rng() < 0.35) q.nap = 0.3 + this.rng() * 0.3; // now and then Kuku sleeps through "GO"
+    if (!opts.teach && !this.live && this.racers.length > 2) { // a starting grid, one body apart, so nobody stands inside anybody; you are third of four. Rivals also leave the line a beat apart and hold slightly different paces.
+      const bots = this.racers.filter(q => !q.human), slot = [3, 2, 0]; for (let i = bots.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); [bots[i], bots[j]] = [bots[j], bots[i]]; }
+      bots.forEach((q, i) => { q.x = slot[i % 3] * 1.05 * H; q.lag = this.rng() * 0.25; q.pace = 0.975 + this.rng() * 0.05; }); this.me.x = 1.05 * H; }
     this.fxs = []; this.traps = []; this.shots = []; this.bolts = []; this.breaks = []; this.pops = []; this.fxp.list.length = 0;
     this.t = 0; this.goAt = 1e9; this.gems = 0; this.cut = null; this.unlocks = []; this.stretch = false; this.count = 3.4; this.ended = false; this.paused = false; this.acc = 0; this.firstBox = !s.rivalry.rushTaught; if (opts.teach) this.count = 0.9; this.intro = opts.teach || opts.auto ? 0 : 1.9; // the start: a close look at your racer, then the line-up and 3 2 1
     this.les = { hold: null, done: {}, miss: {}, said: {}, rate: 1 }; this.caption(opts.teach ? 'You run on your own. Beat the others to the gate.' : ''); this.setCue(null); this.finSaid = false; this.msg = null; this.paid = false; this.memoed = false; this.settled = null; this.newSkins = null; this.myCode = null; this.camY = 0; this.zoom = 1;
@@ -343,10 +349,11 @@ export class RivalRun {
   speed(r) {
     if (r.done) return RUSH.speed * 0.6;
     if (r.nap > 0 && this.t - this.goAt < r.nap) return 0; // asleep on the line
+    if (r.lag && this.t - this.goAt < r.lag) return 0; // each rival reacts to GO a beat apart
     if (r.stun > 0) return RUSH.speed * RUSH.hitKeeps;
     const go = Math.min(1, 0.3 + (this.t - this.goAt) / RUSH.accelSecs * 0.7), hill = r.ground && !r.plat ? Math.max(0.88, Math.min(1.18, 1 - this.slope(r.x) * 0.55)) : 1;
     const fast = Math.min(RUSH.speedCap, Math.max(r.ult > 0 ? RUSH.ultBy : 1, r.dash > 0 ? RUSH.dashBy : 1, r.diving ? RUSH.diveBy : 1, r.carry > 0 ? RUSH.carryBy : 1) * (r.plat ? RUSH.upperBy : 1)); // the fastest single effect counts; nothing stacks past the cap
-    return RUSH.speed * go * hill * fast * (!r.ground && fast === 1 && r.float <= 0 ? RUSH.airBy : 1) * (r.slow > 0 ? RUSH.slowBy : 1) * (r.wet > 0 ? RUSH.wetBy : 1) * (1 + [0, 0.03, 0.06, 0.1][this.flowTier(r)]); // momentum: clean running is the fastest thing in the game
+    return RUSH.speed * go * hill * fast * (!r.ground && fast === 1 && r.float <= 0 ? RUSH.airBy : 1) * (r.slow > 0 ? RUSH.slowBy : 1) * (r.wet > 0 ? RUSH.wetBy : 1) * (1 + [0, 0.03, 0.06, 0.1][this.flowTier(r)]) * (r.pace || 1); // momentum: clean running is the fastest thing in the game
   }
   places() { return [...this.racers].sort((a, b) => (a.done && b.done ? a.done - b.done : a.done ? -1 : b.done ? 1 : b.x - a.x)); }
 
@@ -381,10 +388,12 @@ export class RivalRun {
     if (!r.item || r.rolling > 0 || r.stun > 0 || r.done) return; if (!this.canAttack(r.item)) { if (r.human) this.say(this.t - this.goAt < RUSH.noAttackSecs ? 'ATTACKS OPEN AT 0:08' : 'NO ATTACKS ON THE FINAL STRETCH', '#FFF5DF'); return; } const id = r.item, others = this.racers.filter(o => o !== r && !o.done);
     const ahead = others.filter(o => o.x > r.x).sort((a, b) => a.x - b.x)[0];
     const target = others.filter(o => o.x > r.x && this.open(o) && !(o.warn > 0)).sort((a, b) => a.x - b.x)[0];
+    if (id === 'seeker' && !ahead) { if (r.human) this.say('WAIT FOR A RIVAL AHEAD', '#FFF5DF'); return; }
     if (id === 'thunder' && !target) { if (r.human) this.say(ahead ? 'RIVAL IS PROTECTED · HOLD IT' : 'WAIT FOR A RIVAL', '#FFF5DF'); return; } // never spent on nobody
     r.item = null; r.lastItem = id; r.st.used[id] = 1; if (r.human) { sfx.special(); buzz(12); }
     if (id === 'bell' && r.human && this.level === 2 && !this.fix.fired && !this.opts.auto) { this.fix.fired = true; this.fix.fireAt = this.t + 0.9; } // Level 2: the first shield is answered by one warned fireball from the course
     if (id === 'thunder') { const tg = target; if (tg) { tg.warn = RUSH.warnSecs; tg.warnFrom = r; tg.warnId = this.t; } }
+    else if (id === 'seeker') this.shots.push({ x: r.x + 30, x0: 'k' + r.x + ':' + this.t, y: 26, vx: 0, t: 0, from: r, seek: ahead }); // a homing wheel: it follows its target up, down and over everything
     else if (id === 'fireball') this.shots.push({ x: r.x + 30, x0: r.x + ':' + this.t, y: 20, vx: RUSH.speed + RUSH.fireSpeed, t: 0, from: r });
     else if (id === 'bell') { r.shield = RUSH.bellSecs; this.ring(r, '#E9B949'); }
     else if (id === 'dash') { r.dash = RUSH.dashSecs + (r.skewer ? 1 : 0); r.skewer = false; r.slow = 0; }
@@ -439,7 +448,7 @@ export class RivalRun {
   move(r, dt) {
     const c = this.course, x0 = r.x;
     for (const k of ['stun', 'safe', 'dash', 'slow', 'ult', 'shield', 'slide', 'coyote', 'buffer', 'rolling', 'carry', 'wet', 'mood', 'cast', 'guard', 'float']) if (r[k] > 0) { r[k] = Math.max(0, r[k] - dt); if (k === 'rolling' && r[k] === 0 && r.human) { sfx.ready(); this.hud(); } }
-    if (r.warn > 0) { r.warn -= dt; if (r.warn <= 0) { this.spawn('lightning', r.x, r.y + 1.25 * H, 3.2); if (r.slide > 0 && r.ground && !(r.shield > 0 || r.bun) && r.stun <= 0) this.evade(r); else if (this.hit(r, 'zap', RUSH.stun.zap, true, r.warnFrom)) this.fxp.burst(this.sx(r.x), this.sy(r.y + 26, r.x), '#F3D34A', 12, 1.4); } }
+    if (r.warn > 0) { r.warn -= dt; if (r.warn <= 0) { this.spawn('lightning', r.x, r.y + 1.25 * H, 3.2); if (r.slide > 0 && r.ground && !(r.shield > 0 || r.bun) && r.stun <= 0) { this.evade(r); if (r.warnFrom && r.warnFrom.human && !r.human) this.say(r.name.toUpperCase() + ' SLID UNDER IT', '#FFF5DF'); } else if (this.hit(r, 'zap', RUSH.stun.zap, true, r.warnFrom)) this.fxp.burst(this.sx(r.x), this.sy(r.y + 26, r.x), '#F3D34A', 12, 1.4); } }
     if (r.slide > 0 && r.slide < 0.12 && this.underGate(r, 10)) r.slide = 0.12; // stays low until clear
     if (r.buffer > 0) this.tryJump(r);
     r.landed += dt; if (!r.ground) r.airT += dt;
@@ -535,7 +544,7 @@ export class RivalRun {
     const hop = () => { this.tryJump(r); };
     if (!perfect && r.stun <= 0 && !(r.shield > 0 || r.bun)) { const sees = Math.max(0, P.awareness - 0.25) * (1 - S.miss) * (r.human ? 1 : calm); // how often this racer reads an incoming attack in time
       if (r.warn > 0 && r.warn < 0.3 && r.ground && r.slide <= 0 && once('zw' + r.warnId, sees)) this.dive(r);
-      const sh = this.shots.find(q => !q.gone && !q.big && q.from !== r && q.x < r.x && r.x - q.x < 1.15 * H + S.jitter * RUSH.speed); if (sh && r.ground && once('fw' + sh.x0, sees)) hop(); }
+      const sh = this.shots.find(q => !q.gone && !q.big && !q.seek && q.from !== r && q.x < r.x && r.x - q.x < 1.15 * H + S.jitter * RUSH.speed); if (sh && r.ground && once('fw' + sh.x0, sees)) hop(); }
     if (!r.plat && r.ground && !(r.ult > 0 && r.ultKind === 'dreamTide')) {
       const lift = () => { if (!(r.float > 0)) hop(); }; // on a cloud there is nothing to jump
       for (const h of c.hurdles) ready(h, 'h' + h.x, h.hw + 78, lift);
@@ -547,7 +556,7 @@ export class RivalRun {
       // the leaf spring leads up to the roofs: bold racers take it, careful ones hop over it; anyone trailing is more tempted
       for (const s of c.springs) if (s.x > r.x && s.x - r.x < 80 * lead && !r.seen.has('u' + s.x)) { r.seen.add('u' + s.x); if (!perfect && !chance(Math.min(0.95, P.shortcut + (place >= 2 ? 0.15 : 0)))) hop(); }
       const low = c.gates.some(g => g.x - g.len / 2 - r.x < 2.4 * H && g.x + g.len / 2 > r.x); // a branch is coming: jumping a trap here means jumping into it
-      for (const t of this.traps) if (!t.gone && t.from !== r && !r.seen.has(t) && t.x > r.x && t.x - r.x < 70) { r.seen.add(t); if (!low && chance(P.awareness * 0.85)) hop(); }
+      for (const t of this.traps) if (!t.gone && t.from !== r && !r.seen.has(t) && t.x > r.x && t.x - r.x < 70) { r.seen.add(t); if (!low && chance(P.awareness * 0.85 * (r.human ? 1 : calm))) hop(); } // on Casual most traps land
     }
     // on the roofs: jump the gap to the next one, or drop
     if (r.plat && r.ground && r.x > r.plat.x1 - 1.0 * H && !r.seen.has(r.plat)) { r.seen.add(r.plat); const next = c.plats.find(q => q.x0 > r.plat.x1 && q.x0 - r.plat.x1 < 4.2 * H && q.y >= r.plat.y), p = err('d' + r.plat.x1); if (next && ((r.id === 'saint' && r.plat.y < RUSH.platY) || !(p && p.miss))) hop(); }
@@ -616,16 +625,22 @@ export class RivalRun {
     if (this.shake > 0) { this.shake -= dt; const calm = this.app.state.settings.reduceMotion, amp = Math.max(0, this.shake) / 0.2 * 7, j = () => ((this.rng2 = ((this.rng2 || 7) * 16807) % 2147483647) / 2147483647 - 0.5) * amp; this.canvas.style.transform = calm || this.shake <= 0 ? '' : `translate(${j().toFixed(1)}px,${j().toFixed(1)}px)`; }
     if (this.fix.fireAt && this.t >= this.fix.fireAt) { this.fix.fireAt = 0; const m = this.me; this.shots.push({ x: m.x - 5.2 * H, y: 20, vx: this.speed(m) + RUSH.fireSpeed, t: 0, from: { name: 'The course', st: { hits: 0 }, meter: 0 } }); this.say('FIREBALL BEHIND YOU!', '#B94432'); sfx.nope(); }
     for (const s of this.shots) {
-      if (s.gone) continue; s.t += dt; s.x += s.vx * dt; s.y = s.big ? 34 : Math.abs(Math.sin(s.t * 9)) * 44 + 8;
+      if (s.gone) continue;
+      if (s.seek) { const o = s.seek; s.t += dt; if (o.done || s.t > 9) { s.gone = true; if (s.from.human && !this.ended) this.say('STORM WHEEL FADED', '#FFF5DF'); continue; }
+        s.x = Math.min(o.x - 8, s.x + (Math.max(this.speed(o), RUSH.speed) + RUSH.fireSpeed) * dt); s.y += (o.y + 26 - s.y) * Math.min(1, dt * 9);
+        if (s.x >= o.x - 9) { if (!o.net && !this.open(o) && !(o.shield > 0 || o.bun)) continue; // the target is untouchable for a moment: the wheel stays on its heels and waits
+          s.gone = true; if (this.hit(o, 'burn', RUSH.stun.burn, true, s.from) && !o.net) this.fxp.burst(this.sx(o.x), this.sy(o.y + 26, o.x), '#8A5BD6', 16, 1.6); }
+        continue; }
+      s.t += dt; s.x += s.vx * dt; s.y = s.big ? 34 : Math.abs(Math.sin(s.t * 9)) * 44 + 8;
       if (s.big) for (const t of this.traps) if (!t.gone && Math.abs(t.x - s.x) < 30) t.gone = true; // the great fireball clears traps as it rolls
-      for (const o of this.racers) if (o !== s.from && !o.done && !s.big && s.x > o.x + 26 && !(s.passed || (s.passed = new Set())).has(o)) { s.passed.add(o); if (!o.ground && o.y > 30 && this.open(o) && !(o.shield > 0 || o.bun)) this.evade(o); } // it went under a racer who jumped it
-      for (const o of this.racers) if (o !== s.from && !o.done && Math.abs(o.x - s.x) < (s.big ? 34 : 22) && Math.abs(o.y + 26 - s.y) < (s.big ? 70 : 44)) {
+      for (const o of this.racers) if (o !== s.from && !o.done && !s.big && s.x > o.x + 26 && !(s.passed || (s.passed = new Set())).has(o)) { s.passed.add(o); if (!o.ground && o.y > 30 && this.open(o) && !(o.shield > 0 || o.bun)) { this.evade(o); if (s.from.human && !o.human) this.say(o.name.toUpperCase() + ' JUMPED IT', '#FFF5DF'); } } // it went under a racer who jumped it
+      for (const o of this.racers) if (o !== s.from && !o.done && Math.abs(o.x - s.x) < (s.big ? 34 : 22) && Math.abs(o.y + 26 - s.y) < (s.big ? 70 : 62)) { // a small hop does not clear it: only a full jump does
         if (!s.big && !this.open(o) && !(o.shield > 0 || o.bun)) continue;
         if (s.big) { if (s.struck.has(o)) continue; s.struck.add(o); } else s.gone = true;
         if (o.ult > 0 && o.ultKind === 'scarletTempest') { this.ring(o, '#C8322B'); s.gone = true; continue; } // Saint's wind turns it aside
         if (this.hit(o, s.big ? 'boom' : 'burn', s.big ? RUSH.stun.boom : RUSH.stun.burn, true, s.from)) this.fxp.burst(this.sx(s.x), this.sy(s.y, s.x), '#F0762B', 14, 1.5);
       }
-      if (s.t > (s.big ? 3.2 : 4)) s.gone = true;
+      if (s.t > (s.big ? 3.2 : 5)) s.gone = true;
     }
     // overtakes: Spirit for the passer (each pair at most once every six seconds, so it cannot be farmed); Oni takes being passed personally
     const after = this.places();
@@ -738,7 +753,7 @@ export class RivalRun {
     put('run-item-verb', m.item ? POWERS[m.item].verb : ''); { const fam = m.item ? POWERS[m.item].fam : ''; if (it.dataset.fam !== fam) it.dataset.fam = fam; }
     const chip = m.bun ? 'Bun · blocks 1 hit' : m.skewer ? 'Skewer · longer Dash' : this.snack === 'jam' && this.t - this.goAt < 6 ? 'Jam · 33% Spirit' : ''; $('run-bun').hidden = !chip; if (chip) put('run-bun', chip);
     const tip = false; $('run-tip').hidden = !tip; if (tip) { $('run-tip').textContent = POWERS[m.item].verb + ' · ' + POWERS[m.item].tip; $('run-tip').dataset.fam = POWERS[m.item].fam; }
-    const fire = this.shots.find(q => !q.gone && q.from !== m && q.x < m.x && m.x - q.x < 5 * H), zap = m.warn > 0, canBlock = m.item === 'bell' || m.shield > 0 || m.bun, wtxt = this.ended ? '' : fire ? (m.shield > 0 || m.bun ? 'Fireball behind · your shield has it' : 'Fireball behind · JUMP' + (m.item === 'bell' ? ' or BLOCK' : '')) : zap ? (m.shield > 0 || m.bun ? 'Lightning · your shield has it' : m.item === 'bell' ? 'Lightning · SLIDE or BLOCK' : 'Lightning · SLIDE') : '';
+    const fire = this.shots.find(q => !q.gone && q.from !== m && q.x < m.x && m.x - q.x < 5 * H && (!q.seek || q.seek === m)), zap = m.warn > 0, canBlock = m.item === 'bell' || m.shield > 0 || m.bun, wtxt = this.ended ? '' : fire ? (m.shield > 0 || m.bun ? (fire.seek ? 'Storm Wheel · your shield has it' : 'Fireball behind · your shield has it') : (fire.seek ? 'Storm Wheel on your heels' + (m.item === 'bell' ? ' · BLOCK' : '') : 'Fireball behind · JUMP' + (m.item === 'bell' ? ' or BLOCK' : ''))) : zap ? (m.shield > 0 || m.bun ? 'Lightning · your shield has it' : m.item === 'bell' ? 'Lightning · SLIDE or BLOCK' : 'Lightning · SLIDE') : '';
     $('run-warn').hidden = !wtxt; if (wtxt) put('run-warn', wtxt); if (!this.opts.teach) { $('run-jump').classList.toggle('is-cue', !!fire && !(m.shield > 0 || m.bun)); $('run-dive').classList.toggle('is-cue', zap && !fire && !(m.shield > 0 || m.bun)); if (this.level !== 2) it.classList.toggle('is-cue', (!!fire || zap) && m.item === 'bell'); } if (this.level === 2 && !this.opts.teach) it.classList.toggle('is-cue', m.item === 'bell' && !this.fix.fired);
 
     { const fill = Math.round(m.meter) + '%'; if (this.fillWas !== fill) { this.fillWas = fill; ru.style.setProperty('--fill', fill); } } ru.disabled = m.meter < 100 || this.ended; ru.classList.toggle('is-ready', m.meter >= 100);
@@ -829,7 +844,7 @@ export class RivalRun {
     for (const b of c.boxes) { if (b.taken[me.key] || !vis(b.x)) continue; const f = Math.floor(now / 110 + b.x) % 8; drawCell(ctx, 'r_box', CELL, f % 4, Math.floor(f / 4), this.sx(b.x), this.sy(b.y, b.x) + (calm ? 0 : Math.sin(now * 0.004 + b.x) * 4 * k), 64 * k); }
     for (const b of this.breaks) { const f = 8 + Math.min(7, Math.floor(b.t / 0.55 * 8)); drawCell(ctx, 'r_box', CELL, f % 4, Math.floor(f / 4), this.sx(b.x), this.sy(b.y, b.x), 64 * k); }
     for (const t of this.traps) { if (t.gone || !vis(t.x)) continue; const s = 1.5 * H * k; this.cell(ctx, t.kind, 4 + Math.floor(now / 110) % 8, this.sx(t.x), this.sy(0, t.x) - s * 0.2, s); }
-    for (const s of this.shots) { if (!s.gone) this.cell(ctx, s.big ? 'inferno' : 'fireball', 4 + Math.floor(now / 62) % 8, this.sx(s.x), this.sy(s.y, s.x), (s.big ? 3 : 1.7) * H * k); }
+    for (const s of this.shots) { if (!s.gone) this.cell(ctx, s.big ? 'inferno' : s.seek ? 'vortex' : 'fireball', 4 + Math.floor(now / 62) % 8, this.sx(s.x), this.sy(s.y, s.x), (s.big ? 3 : s.seek ? 1.5 : 1.7) * H * k); }
     if (!this.ended) { const lead = Math.max(...this.racers.map(q => q.x)), fxw = Math.min(c.len + 3 * H, lead + 7 * H), up = c.forks.some(f => fxw > f.x && fxw < f.x1) ? 3.6 : 2.5; this.fruitY = (this.fruitY || 2.5) + (up - (this.fruitY || 2.5)) * 0.04; const chased = lead === me.x && this.t - this.goAt > 3; if (vis(fxw)) this.kcell(ctx, 'k_bird', chased ? 8 + Math.floor(now / 100) % 4 : Math.floor(now / 90) % 8, this.sx(fxw), this.sy(this.fruitY * H + Math.sin(now * 0.004) * 8, fxw), 1.9 * H * k); }
     // ----- racers -----
     const ah = H * k;
@@ -840,7 +855,6 @@ export class RivalRun {
       drawRacerCell(ctx, art, ready, this.ghost.racer, 'run', Math.floor(now / 80) % 8, px, py, ah, 0.5, this.ghost.skin);
       const tag = this.ghost.self ? `Your best · ${clock(this.ghost.time)}` : `${this.ghost.name} · recorded`; ctx.font = `800 ${12 * k + 4}px Nunito, Arial, sans-serif`; ctx.textAlign = 'center'; const tw = ctx.measureText(tag).width + 14; ctx.fillStyle = 'rgba(255,246,229,.9)'; roundRect(ctx, px - tw / 2, py - ah * 1.32 - 18, tw, 22, 11); ctx.fill(); ctx.fillStyle = INK; ctx.textBaseline = 'middle'; ctx.fillText(tag, px, py - ah * 1.32 - 6); } }
     for (const r of [...this.racers].sort((a, b) => a.human - b.human)) {
-      if (this.count > 0.3 && !r.human && !this.opts.teach) continue; // before GO the rivals are in the roster above
       if (!vis(r.x) || (this.ended && now - this.endAt > 300)) continue; const x = this.sx(r.x), fy = this.sy(r.y, r.x), a = r.actor, sliding = r.slide > 0 && r.ground;
       const lean = r.ground && !r.plat ? -Math.atan(this.slope(r.x)) * 0.8 : 0; // feet follow the slope
       if (r.ground) { ctx.fillStyle = 'rgba(56,37,29,.18)'; ctx.beginPath(); ctx.ellipse(x, fy + 2 * k, 24 * k, 5 * k, 0, 0, Math.PI * 2); ctx.fill(); }
