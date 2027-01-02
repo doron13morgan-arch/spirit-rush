@@ -908,6 +908,7 @@ body.contrast{--bg:#D0D1D8;--dim:#3d3d45;--soft:#E9E9EF}
     <small>New racer</small><canvas id="ru-canvas" width="360" height="360" aria-hidden="true"></canvas>
     <div class="ru-text"><h2 id="ru-name"></h2><p class="rl-el" id="ru-elem"></p><p id="ru-ult"></p><div class="run-row"><button class="btn btn--go" id="ru-race">Race Now</button><button class="btn" id="ru-view">View Character</button></div></div>
     <i class="ru-rod"></i></div></div>
+  <div class="lv-screen" id="run-live" hidden></div>
   <div class="run-over" id="run-paused" hidden><div class="run-card"><h2>Paused</h2><button class="btn btn--go" id="run-resume">Resume</button><button class="btn" id="run-assist">Cloud Skip assist: off</button><button class="btn" id="run-mirror">Swap sides (left-handed)</button><button class="btn" id="run-home">Return home</button></div></div>
   <div class="run-over" id="run-result" hidden><div class="res-moment" id="res-moment" hidden></div><div class="run-card"><div class="res-a"><h2 id="run-res-title">You win!</h2><ol id="run-res-list"></ol></div><div class="res-b"><p id="run-res-line"></p><p id="run-res-reward"></p><ul id="run-res-awards" hidden></ul><p id="run-res-road"></p><div class="run-row"><button class="btn btn--go" id="run-again">Race Again</button><button class="btn" id="run-lobby-btn">Change Racer</button><button class="btn" id="run-home2">Return Home</button></div><details class="res-more"><summary>More</summary><p id="run-res-note"></p><div id="run-res-progress"></div><button class="btn" id="run-share" hidden>Send to a friend</button><p id="run-code" hidden><small>Your race code</small><code id="run-code-t"></code><button class="btn" id="run-code-copy">Copy</button></p><div id="run-res-stats"></div><div id="run-res-unlock" hidden></div></details></div></div></div>
 </section>
@@ -1318,6 +1319,31 @@ body #run-res-list li em{color:inherit;opacity:.92}
 .path-stops{display:flex;flex-direction:column;align-items:center;gap:18px}
 .path-stop small{background:rgba(255,248,232,.92);padding:3px 9px;border-radius:999px;margin-top:3px}
 .path-stop span{text-shadow:0 1px 0 #FFF8E8,0 0 6px #FFF8E8}
+
+/* build 0.85: the online lobby is a full screen with player slots */
+.lv-screen{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;background:#F1E6CF;padding:calc(var(--sa-top, env(safe-area-inset-top, 0px)) + 10px) calc(var(--sa-right, env(safe-area-inset-right, 0px)) + 14px) calc(var(--sa-bottom, env(safe-area-inset-bottom, 0px)) + 12px) calc(var(--sa-left, env(safe-area-inset-left, 0px)) + 14px);overflow:auto;color:var(--ink-primary,#38251D)}
+.lv-screen[hidden]{display:none}
+.lv-top{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:10px;margin-bottom:12px}.lv-top h2{margin:0;font:700 22px/1 var(--font-display)}
+.lv-room{display:flex;flex-direction:column;align-items:center;padding:5px 14px;border-radius:14px;background:#38251D;color:#FFF8E8}.lv-room small{font:800 10px/1 var(--font-body);letter-spacing:.14em;opacity:.8}.lv-room b{font:400 26px/1 var(--font-action);letter-spacing:.14em;text-indent:.14em}
+.lv-body{display:flex;flex-direction:column;gap:12px;flex:1;max-width:560px;width:100%;margin:0 auto}
+.lv-hero{display:flex;align-items:center;gap:14px;padding:14px;border-radius:18px;background:#FFF8E8;box-shadow:inset 0 0 0 3px #38251D}.lv-hero span{display:flex;flex-direction:column;gap:3px}.lv-hero b{font:700 22px/1.1 var(--font-display)}.lv-hero small{font:600 14px/1.3 var(--font-body);color:var(--dim)}
+.lv-big{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:64px;font-size:22px;line-height:1.1;width:100%}.lv-big small{font:700 12px/1.3 var(--font-body);color:inherit;opacity:.9}.lv-big[disabled]{filter:grayscale(1);opacity:.55}
+.lv-or{display:flex;align-items:center;gap:10px;font:800 12px/1 var(--font-body);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}.lv-or::before,.lv-or::after{content:"";flex:1;height:2px;background:rgba(56,37,29,.18)}
+.lv-join{display:flex;gap:8px}.lv-join input{flex:1;min-width:0;height:56px;border-radius:14px;border:3px solid #38251D;background:#FFF8E8;text-align:center;font:400 28px/1 var(--font-action);letter-spacing:.24em;text-transform:uppercase;color:inherit}.lv-joinbtn{flex:none;width:auto;min-height:56px;padding:0 26px;font-size:18px}
+.lv-note{margin:0;min-height:18px;text-align:center;font:700 14px/1.3 var(--font-body);color:#B94432}
+.lv-old{display:block;width:100%;background:none;border:0;padding:10px;font:700 14px/1.2 var(--font-body);color:var(--dim);text-decoration:underline}
+.lv-slots{display:grid;grid-template-columns:1fr auto 1fr;align-items:stretch;gap:8px}
+.lv-slot{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:190px;padding:14px 8px;border-radius:20px;background:#FFF8E8;box-shadow:inset 0 0 0 3px #38251D,0 5px 0 #38251D;text-align:center}
+.lv-slot.is-me{background:#F4E7BF}.lv-slot b{font:700 19px/1.1 var(--font-display);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lv-slot small{font:800 11px/1.2 var(--font-body);letter-spacing:.08em;color:var(--dim)}
+.lv-slot.is-empty{background:rgba(255,248,232,.5);box-shadow:none;border:3px dashed rgba(56,37,29,.4);gap:8px}.lv-slot.is-empty b{white-space:normal;font-size:16px}
+.lv-ready{position:absolute;top:10px;right:10px;padding:3px 8px;border-radius:999px;background:#2F6B57;color:#FFF8E8;font:800 10px/1.2 var(--font-body);font-style:normal;letter-spacing:.06em;text-transform:uppercase}
+.lv-slot .lv-face{width:104px;height:104px}.lv-hero .lv-face{width:72px;height:72px;flex:none}
+.lv-vsm{align-self:center;font:400 26px/1 var(--font-action);font-style:normal;color:#B94432}
+.lv-invite{width:auto;min-height:40px;padding:0 16px;font-size:14px}
+.lv-side{display:flex;flex-direction:column;gap:10px}
+.lv-course{position:relative;height:92px;border-radius:16px;background:#ddd center/cover no-repeat;box-shadow:inset 0 0 0 3px #38251D;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:8px 12px;color:#FFF8E8}.lv-course::before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 30%,rgba(30,18,12,.75))}.lv-course small,.lv-course b{position:relative}.lv-course small{font:800 10px/1 var(--font-body);letter-spacing:.12em;text-transform:uppercase;opacity:.9}.lv-course b{font:700 20px/1.1 var(--font-display)}
+.lv-hold{display:flex;align-items:center;justify-content:center;gap:10px;min-height:64px;border-radius:999px;background:rgba(56,37,29,.1);font:700 16px/1.2 var(--font-body)}
+@media (orientation:landscape) and (max-height:520px){.lv-body--room{flex-direction:row;max-width:none;gap:14px}.lv-body--room .lv-slots{flex:1.25}.lv-body--room .lv-side{flex:1;justify-content:center}.lv-slot{min-height:0}.lv-slot .lv-face{width:84px;height:84px}.lv-top{margin-bottom:8px}.lv-body--start{max-width:none;display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;align-content:start}.lv-body--start .lv-hero,.lv-body--start .lv-note,.lv-body--start .lv-old{grid-column:1/-1}.lv-body--start .lv-or{display:none}.lv-course{height:76px}}
 </style>
 <script type="module" src="js/main.js"></script>
 </body>

@@ -60,45 +60,56 @@ export class RaceLobby {
   liveWire(link) {
     const lv = this.lv = { link, state: 'wait', peer: null, msg: '' }, R = this.app.state.race;
     link.on.ready = () => { lv.state = 'room'; this.liveDraw(); };
-    link.on.open = () => { lv.state = 'linked'; link.send({ t: 'hello', n: this.liveName(), r: this.view && isUnlocked(R, this.view) ? this.view : (R.racer || this.app.state.char) }); this.liveDraw(); sfx.ready(); };
+    link.on.open = () => { lv.state = 'linked'; link.send({ t: 'hello', n: this.liveName(), r: this.view && isUnlocked(R, this.view) ? this.view : (R.racer || this.app.state.char), c: link.host ? this.liveCourse() : '' }); this.liveDraw(); sfx.ready(); };
     link.on.error = text => { if (this.lv !== lv) return; this.liveDrop(); this.live(text); sfx.nope(); };
     link.on.close = () => { if (this.lv !== lv) return; const name = lv.peer ? lv.peer.name : 'Your friend'; this.app.run.netGone(); this.lv = null; link.close(); if (this.app.screen !== 'run' || !this.app.run.running || this.app.run.ended || !$('run-lobby').hidden) this.live(name + ' left. Invite them again to keep racing.'); };
     link.on.msg = m => {
       if (!m || typeof m.t !== 'string') return;
-      if (m.t === 'hello') { lv.peer = { name: String(m.n || 'Friend').replace(/[^\w \-]/g, '').slice(0, 12) || 'Friend', racer: RACERS[m.r] ? m.r : 'oni' }; this.liveDraw(); }
+      if (m.t === 'hello') { lv.peer = { name: String(m.n || 'Friend').replace(/[^\w \-]/g, '').slice(0, 12) || 'Friend', racer: RACERS[m.r] ? m.r : 'oni', course: COURSES.some(c => c.id === m.c) ? m.c : '' }; this.liveDraw(); }
       else if (m.t === 'go' && !link.host) { if (lv.peer && COURSES.some(c => c.id === m.c)) this.liveRace(m.c); }
       else if (m.t === 're' && link.host) { if (this.app.run.ended || !$('run-lobby').hidden) this.liveGo(); }
       else { if (m.t === 'rdy') lv.rdy = true; this.app.run.netMsg(m); }
     };
   }
-  liveDraw() { if (this.lv && !$('sheet').hidden && this.liveOpen) this.live(); }
-  liveGo() { const lv = this.lv; if (!lv || !lv.link.open || !lv.link.host || !lv.peer) return; const R = this.app.state.race, c = this.freeCourse() || (roadAt(playLevel(R) || BUILT_LEVELS) || {}).course || 'petal'; lv.link.send({ t: 'go', c }); this.liveRace(c); }
-  liveRace(course) { const lv = this.lv, R = this.app.state.race; if (isUnlocked(R, this.view)) R.racer = this.view; this.liveOpen = false; this.app.closeSheet(); this.close(); this.app.run.stop(); this.app.show('run'); lv.rdy = false; this.app.run.start({ course, free: true, level: 10, live: { link: lv.link, name: lv.peer.name, racer: lv.peer.racer, ready: () => !!lv.rdy } }); }
+  liveDraw() { if (this.lv && this.liveOpen) this.live(); }
+  liveGo() { const lv = this.lv; if (!lv || !lv.link.open || !lv.link.host || !lv.peer) return; const c = this.liveCourse(); lv.link.send({ t: 'go', c }); this.liveRace(c); }
+  liveRace(course) { const lv = this.lv, R = this.app.state.race; if (isUnlocked(R, this.view)) R.racer = this.view; this.liveHide(); this.app.closeSheet(); this.close(); this.app.run.stop(); this.app.show('run'); lv.rdy = false; this.app.run.start({ course, free: true, level: 10, live: { link: lv.link, name: lv.peer.name, racer: lv.peer.racer, ready: () => !!lv.rdy } }); }
   liveAgain() { const lv = this.lv; if (!lv || !lv.link.open) { this.app.goHome(); setTimeout(() => { this.app.startRivalry(); setTimeout(() => this.live(), 300); }, 300); return; } if (lv.link.host) this.liveGo(); else { lv.link.send({ t: 're' }); $('run-again').textContent = 'Asked ' + lv.peer.name + '…'; } }
   liveJoin(code) { code = cleanCode(code); if (code.length !== 4) return this.live('A race code is four letters or numbers.'); this.liveDrop(); const link = new Link(); this.liveWire(link); this.lv.state = 'joining'; link.join(code); this.live(); }
+  liveCourse() { const R = this.app.state.race; return this.freeCourse() || (roadAt(playLevel(R) || BUILT_LEVELS) || {}).course || 'petal'; }
+  liveHide() { this.liveOpen = false; $('run-live').hidden = true; }
+  // The online lobby: a full screen with two player slots, the room code, the course and one Start button.
   live(note) {
-    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), lv = this.lv, R = this.app.state.race, me = this.liveName();
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), lv = this.lv, R = this.app.state.race, me = this.liveName(), box = $('run-live');
     const face = id => `<i class="lv-face" style="background-image:url(assets/r_${id}_${RACERS[id].anim.face[0]}.webp)"></i>`, myR = this.view && isUnlocked(R, this.view) ? this.view : (R.racer || this.app.state.char);
+    const top = `<header class="lv-top"><button class="round" id="lv-back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Online lobby</h2>${lv && lv.state !== 'wait' ? `<span class="lv-room"><small>ROOM</small><b id="lv-show">${esc(lv.link.code)}</b></span>` : '<span></span>'}</header>`;
+    const slot = (id, name, tags, mine) => `<div class="lv-slot ${mine ? 'is-me' : ''}">${face(id)}<b>${esc(name)}</b><small>${tags}</small><em class="lv-ready">Ready</em></div>`;
     let body;
-    if (!lv) body = `<p>Race a friend at the same moment, from anywhere. One of you invites, the other opens the link.</p>${note ? `<p class="fmsg" id="lv-note">${esc(note)}</p>` : ''}
-      <div class="lv-card"><b>Start a race</b><span>You get a link to send. The race begins when your friend opens it.</span><button class="btn btn--go" id="lv-host">Invite a friend</button></div>
-      <div class="lv-card"><b>Got a code?</b><span>Type the four letters your friend sent.</span><span class="lv-join"><input id="lv-code" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" aria-label="Race code" value="${esc(this.app.pendingLive || '')}"><button class="btn btn--go" id="lv-join">Join</button></span></div>
-      <button class="lv-old" id="lv-old">Friend not online? Race their recorded run</button>`;
-    else if (lv.state === 'wait' || lv.state === 'joining') body = `<div class="lv-card lv-card--mid"><span class="lv-spin"></span><b>${lv.state === 'joining' ? 'Joining race ' + esc(lv.link.code) + '…' : 'Setting up your race…'}</b></div>`;
-    else if (lv.state === 'room') body = `<div class="lv-card lv-card--mid"><span>Your race code</span><b class="lv-code" id="lv-show">${esc(lv.link.code)}</b><button class="btn btn--go" id="lv-share">Send the link</button><span class="lv-wait"><span class="lv-spin"></span>Waiting for your friend to open it…</span><span class="fmsg" id="lv-msg"></span></div><p class="lv-small">Keep this screen open. The race starts from here as soon as they join.</p>`;
-    else body = `<div class="lv-vs"><span>${face(myR)}<b>${esc(me)}</b><small>YOU</small></span><em>VS</em><span>${lv.peer ? face(lv.peer.racer) : '<i class="lv-face"></i>'}<b>${esc(lv.peer ? lv.peer.name : '…')}</b><small>LIVE</small></span></div>
-      ${lv.link.host ? `<p class="lv-small">Course: <b>${esc(courseOf(this.freeCourse() || (roadAt(playLevel(R) || BUILT_LEVELS) || {}).course || 'petal').name)}</b>. Both of you race it at the same moment. No CPU racers.</p><button class="btn btn--go lv-big" id="lv-go" ${lv.peer ? '' : 'disabled'}>Start race</button>` : `<div class="lv-card lv-card--mid"><span class="lv-wait"><span class="lv-spin"></span>${esc(lv.peer ? lv.peer.name : 'Your friend')} starts the race. Get ready.</span></div>`}`;
-    this.liveOpen = true;
-    this.app.sheet({ title: !lv || lv.state !== 'linked' ? 'Race a friend · live' : 'Connected', body, actions: [{ label: lv ? 'Leave' : 'Close', run: () => { this.liveOpen = false; if (this.lv) this.liveDrop(); } }],
-      onOpen: root => {
-        const q = id => root.querySelector('#' + id); this.app.pendingLive = '';
-        if (q('lv-host')) q('lv-host').addEventListener('click', () => { sfx.tap(); const link = new Link(); this.liveWire(link); link.hostRoom(); this.live(); });
-        if (q('lv-join')) { const go = () => { sfx.tap(); this.liveJoin(q('lv-code').value); }; q('lv-join').addEventListener('click', go); q('lv-code').addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); q('lv-code').addEventListener('input', () => { q('lv-code').value = cleanCode(q('lv-code').value); }); }
-        if (q('lv-old')) q('lv-old').addEventListener('click', () => { sfx.tap(); this.liveOpen = false; this.friend(); });
-        if (q('lv-share')) q('lv-share').addEventListener('click', () => { sfx.tap(); const url = this.liveLink(), text = `Race me live in MKYŌ Spirit Rush! Open this and we start: ${url}`, say = t => { q('lv-msg').textContent = t; };
-          if (navigator.share) navigator.share({ title: 'MKYŌ Spirit Rush', text }).catch(() => {}); else try { navigator.clipboard.writeText(text).then(() => say('Link copied. Paste it in a text to your friend.'), () => say('Copy is blocked here. Tell your friend the code ' + this.lv.link.code + '.')); } catch (e) { say('Tell your friend the code ' + this.lv.link.code + '.'); } });
-        if (q('lv-go')) q('lv-go').addEventListener('click', () => { sfx.tap(); this.liveGo(); });
-      } });
+    if (!lv) body = `<div class="lv-body lv-body--start"><div class="lv-hero">${face(myR)}<span><b>${esc(me)}</b><small>Race a friend live, from anywhere. One of you makes a room, the other joins it.</small></span></div>
+      ${note ? `<p class="lv-note">${esc(note)}</p>` : ''}
+      <button class="btn btn--go lv-big" id="lv-host">Create a room<small>You get a code to send</small></button>
+      <div class="lv-or"><span>or join a room</span></div>
+      <div class="lv-join"><input id="lv-code" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code" value="${esc(this.app.pendingLive || '')}"><button class="btn lv-joinbtn" id="lv-join">Join</button></div>
+      <button class="lv-old" id="lv-old">Friend not online? Race their recorded run</button></div>`;
+    else {
+      const host = lv.link.host, linked = lv.state === 'linked' && lv.peer, busy = lv.state === 'wait' || lv.state === 'joining', course = host ? this.liveCourse() : (lv.peer && lv.peer.course) || '';
+      const other = linked ? slot(lv.peer.racer, lv.peer.name, host ? 'PLAYER 2' : 'HOST', false)
+        : `<div class="lv-slot is-empty"><span class="lv-spin"></span><b>${busy ? (lv.state === 'joining' ? 'Joining…' : 'Opening room…') : 'Waiting for a player'}</b>${host && !busy ? '<small>Send them your room code</small><button class="btn lv-invite" id="lv-share">Send invite</button>' : ''}</div>`;
+      body = `<div class="lv-body lv-body--room"><div class="lv-slots">${slot(myR, me, host ? 'HOST · YOU' : 'YOU', true)}<i class="lv-vsm">VS</i>${other}</div>
+        <div class="lv-side">${course ? `<div class="lv-course" style="background-image:url(assets/crs_${course}.webp)"><small>Course</small><b>${esc(courseOf(course).name)}</b></div>` : ''}<p class="lv-note" id="lv-msg">${note ? esc(note) : ''}</p>
+        ${host ? `<button class="btn btn--go lv-big" id="lv-go" ${linked ? '' : 'disabled'}>${linked ? 'Start race' : 'Waiting for a player'}</button>` : `<div class="lv-hold"><span class="lv-spin"></span>${linked ? esc(lv.peer.name) + ' starts the race' : 'Connecting'}</div>`}
+        <button class="lv-old" id="lv-leave">Leave room</button></div></div>`;
+    }
+    box.innerHTML = top + body; box.hidden = false; this.liveOpen = true; this.app.pendingLive = '';
+    const q = id => box.querySelector('#' + id), on = (id, fn) => { const el = q(id); if (el) el.addEventListener('click', fn); };
+    on('lv-back', () => { sfx.tap(); if (this.lv) this.liveDrop(); this.liveHide(); });
+    on('lv-leave', () => { sfx.tap(); this.liveDrop(); this.live(); });
+    on('lv-host', () => { sfx.tap(); const link = new Link(); this.liveWire(link); link.hostRoom(); this.live(); });
+    if (q('lv-join')) { const go = () => { sfx.tap(); this.liveJoin(q('lv-code').value); }; q('lv-join').addEventListener('click', go); q('lv-code').addEventListener('keydown', e => { if (e.key === 'Enter') go(); }); q('lv-code').addEventListener('input', () => { q('lv-code').value = cleanCode(q('lv-code').value); }); }
+    on('lv-old', () => { sfx.tap(); this.liveHide(); this.friend(); });
+    on('lv-share', () => { sfx.tap(); const url = this.liveLink(), text = `Race me live in MKYŌ Spirit Rush! Open this and we start: ${url}`, say = t => { const m = q('lv-msg'); if (m) m.textContent = t; };
+      if (navigator.share) navigator.share({ title: 'MKYŌ Spirit Rush', text }).catch(() => {}); else try { navigator.clipboard.writeText(text).then(() => say('Invite copied. Paste it in a text to your friend.'), () => say('Copy is blocked here. Tell your friend the room code ' + this.lv.link.code + '.')); } catch (e) { say('Tell your friend the room code ' + this.lv.link.code + '.'); } });
+    on('lv-go', () => { sfx.tap(); this.liveGo(); });
   }
 
   // Friend races by code: paste a friend's code to race their recorded run, or send your own.
@@ -146,7 +157,7 @@ export class RaceLobby {
           return this.app.sheet({ title: t.name, body: `<p>Buy the ${t.name} for ${t.cost} Spirit Crystals? You have ${s.inv.crystal}. It is a look only.</p>`, actions: [{ label: `Buy for ${t.cost}`, primary: true, keep: true, run: () => { s.inv.crystal -= t.cost; R.trails[t.id] = 1; R.trail = t.id; this.app.save(); sfx.coin && sfx.coin(); this.trails(); } }, { label: 'Not now', keep: true, run: () => this.trails() }] }); }
         R.trail = t.id; this.app.save(); sfx.tap(); this.trails(); })) });
   }
-  close() { for (const id of ['run-lobby', 'run-collection', 'run-unlock']) $(id).hidden = true; this.canvases = []; this.cel = null; }
+  close() { this.liveOpen = false; for (const id of ['run-lobby', 'run-collection', 'run-unlock', 'run-live']) $(id).hidden = true; this.canvases = []; this.cel = null; }
 
   // ---------- the lobby ----------
   open(view) {
